@@ -615,6 +615,74 @@ describe('ChatManager Unit Tests', () => {
             ]);
         });
 
+        it('should list user and project profiles first in alphabetical order', () => {
+            window.dispatchEvent(new MessageEvent('message', {
+                data: {
+                    type: EXTENSION_EVENTS.UPDATE_PROFILE_METADATA,
+                    metadata: [
+                        createMockProfileMetadata({ id: 'zeta-project', origin: 'project', needsApiKey: true }),
+                        createMockProfileMetadata({ id: 'alpha-user', origin: 'user', needsApiKey: false }),
+                        createMockProfileMetadata({ id: 'beta-user', origin: 'user', needsApiKey: true }),
+                        createMockProfileMetadata({ id: 'bundled-keyless', needsApiKey: false }),
+                        createMockProfileMetadata({ id: 'bundled-keyed', needsApiKey: true })
+                    ],
+                    profiles: ['zeta-project', 'alpha-user', 'beta-user', 'bundled-keyless', 'bundled-keyed'],
+                    activeProfile: 'alpha-user'
+                }
+            }));
+
+            const dropdownContent = document.querySelector('.dropdown-content');
+            if (!(dropdownContent instanceof HTMLElement)) {
+                throw new Error('Dropdown content not found');
+            }
+
+            const entries = Array.from(dropdownContent.querySelectorAll('.dropdown-section-header, a')).map(entry =>
+                entry.classList.contains('dropdown-section-header') ? `header:${entry.textContent}` : `option:${entry.textContent}`
+            );
+
+            expect(entries).toEqual([
+                'header:Your Profiles',
+                'option:alpha-user',
+                'option:beta-user',
+                'option:zeta-project',
+                'header:Free no API Key',
+                'option:bundled-keyless',
+                'header:Free with API Key',
+                'option:bundled-keyed',
+                'option:Manage Models...'
+            ]);
+        });
+
+        it('should keep your profiles out of the API key sections', () => {
+            window.dispatchEvent(new MessageEvent('message', {
+                data: {
+                    type: EXTENSION_EVENTS.UPDATE_PROFILE_METADATA,
+                    metadata: [
+                        createMockProfileMetadata({ id: 'beta-user', origin: 'user', needsApiKey: true }),
+                        createMockProfileMetadata({ id: 'alpha-user', origin: 'user', needsApiKey: false })
+                    ],
+                    profiles: ['beta-user', 'alpha-user'],
+                    activeProfile: 'beta-user'
+                }
+            }));
+
+            const dropdownContent = document.querySelector('.dropdown-content');
+            if (!(dropdownContent instanceof HTMLElement)) {
+                throw new Error('Dropdown content not found');
+            }
+
+            const entries = Array.from(dropdownContent.querySelectorAll('.dropdown-section-header, a')).map(entry =>
+                entry.classList.contains('dropdown-section-header') ? `header:${entry.textContent}` : `option:${entry.textContent}`
+            );
+
+            expect(entries).toEqual([
+                'header:Your Profiles',
+                'option:alpha-user',
+                'option:beta-user',
+                'option:Manage Models...'
+            ]);
+        });
+
         it('should close dropdown when clicking outside', () => {
             const dropdownLabel = document.querySelector('.dropdown-label');
             if (!(dropdownLabel instanceof HTMLElement)) {

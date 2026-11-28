@@ -66,9 +66,15 @@ export class ProfileSelector {
         dropdownContent.innerHTML = '';
 
         const metadataById = new Map(profileMetadata.map(metadata => [metadata.id, metadata]));
-        const noKeyProfiles = chatProfileIds.filter(profileId => metadataById.get(profileId)?.needsApiKey === false);
-        const withKeyProfiles = chatProfileIds.filter(profileId => metadataById.get(profileId)?.needsApiKey !== false);
+        const originForProfile = (profileId: string) => metadataById.get(profileId)?.origin ?? 'bundled';
+        const yourProfileIds = chatProfileIds
+            .filter(profileId => originForProfile(profileId) !== 'bundled')
+            .sort((firstId, secondId) => firstId.localeCompare(secondId));
+        const bundledProfileIds = chatProfileIds.filter(profileId => originForProfile(profileId) === 'bundled');
+        const noKeyProfiles = bundledProfileIds.filter(profileId => metadataById.get(profileId)?.needsApiKey === false);
+        const withKeyProfiles = bundledProfileIds.filter(profileId => metadataById.get(profileId)?.needsApiKey !== false);
 
+        this.appendSection(dropdownContent, chatProfileLabel, 'Your Profiles', yourProfileIds, activeChatProfileId);
         this.appendSection(dropdownContent, chatProfileLabel, 'Free no API Key', noKeyProfiles, activeChatProfileId);
         this.appendSection(dropdownContent, chatProfileLabel, 'Free with API Key', withKeyProfiles, activeChatProfileId);
         this.appendManageModels(dropdownContent);
