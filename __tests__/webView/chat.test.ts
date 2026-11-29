@@ -515,7 +515,7 @@ describe('ChatManager Unit Tests', () => {
 
             const options = dropdownContent.querySelectorAll('a');
 
-            expect(window.getComputedStyle(options[0]).getPropertyValue('font-weight')).toBe('600');
+            expect(window.getComputedStyle(options[0]).getPropertyValue('font-weight')).toBe('700');
         });
 
         it('should group profiles under API key section headers', () => {
