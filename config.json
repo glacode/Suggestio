@@ -33,11 +33,6 @@
       "apiKeyIdentifier": "GROQ_API_KEY",
       "excludeFromChat": true
     },
-    "kilo-dots-3-note-preview-noapikey": {
-      "model": "dots-studio/dots-3-note-preview:free",
-      "endpoint": "https://api.kilo.ai/api/gateway/chat/completions",
-      "isApiKeyRequired": false
-    },
     "kilo-nvidia-nemotron-3-5-super-vl-noapikey": {
       "model": "nvidia/nemotron-3.5-super-vl:free",
       "endpoint": "https://api.kilo.ai/api/gateway/chat/completions",
