@@ -106,6 +106,12 @@
       "apiKeyIdentifier": "NVIDIA_API_KEY",
       "isApiKeyRequired": true
     },
+    "openrouter-recursive-flint-v1-0-free": {
+      "model": "recursive/flint-v1.0:free",
+      "endpoint": "https://openrouter.ai/api/v1/chat/completions",
+      "apiKeyIdentifier": "OPENROUTER_API_KEY",
+      "isApiKeyRequired": true
+    },
     "z-ai-glm-4-7-flash": {
       "model": "glm-4.7-flash",
       "endpoint": "https://api.z.ai/api/paas/v4/chat/completions",
