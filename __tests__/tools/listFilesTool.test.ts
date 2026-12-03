@@ -45,6 +45,20 @@ describe("ListFilesTool Security", () => {
         expect(result.content).toBe(AGENT_MESSAGES.ERROR_PATH_OUTSIDE_WORKSPACE);
     });
 
+    it("should reject an absolute directory before scanning, even when it points inside the workspace", async () => {
+        const result = await tool.execute({ directory: `${mockRootPath}/src`, recursive: false });
+        expect(result.success).toBe(false);
+        expect(result.content).toBe(AGENT_MESSAGES.ERROR_ABSOLUTE_PATH_NOT_SUPPORTED);
+        expect(workspaceScanner.scan).not.toHaveBeenCalled();
+    });
+
+    it("should reject an absolute directory outside the workspace with the absolute-path reason", async () => {
+        const result = await tool.execute({ directory: "/etc", recursive: false });
+        expect(result.success).toBe(false);
+        expect(result.content).toBe(AGENT_MESSAGES.ERROR_ABSOLUTE_PATH_NOT_SUPPORTED);
+        expect(workspaceScanner.scan).not.toHaveBeenCalled();
+    });
+
     it("should return success: true and call scanner for valid directories", async () => {
         const result = await tool.execute({ directory: "src", recursive: false });
         expect(result.success).toBe(true);

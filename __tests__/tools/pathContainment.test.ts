@@ -54,6 +54,26 @@ describe("resolveWorkspaceTarget", () => {
         expect(pathResolver.join).not.toHaveBeenCalled();
     });
 
+    it("rejects an absolute target even when it points inside the workspace", () => {
+        const pathResolver = createMockPathResolver();
+        const target = resolveWorkspaceTarget(pathResolver, "/root/project", "/root/project/src/file.ts");
+        expect(target).toEqual({ ok: false, error: "ABSOLUTE_PATH_NOT_SUPPORTED" });
+        expect(pathResolver.join).not.toHaveBeenCalled();
+    });
+
+    it("rejects an absolute target outside the workspace with the absolute-path reason", () => {
+        const pathResolver = createMockPathResolver();
+        const target = resolveWorkspaceTarget(pathResolver, "/root/project", "/etc/passwd");
+        expect(target).toEqual({ ok: false, error: "ABSOLUTE_PATH_NOT_SUPPORTED" });
+        expect(pathResolver.join).not.toHaveBeenCalled();
+    });
+
+    it("rejects a Windows absolute target under Windows semantics", () => {
+        const win32Resolver: IPathResolver = win32Path;
+        const target = resolveWorkspaceTarget(win32Resolver, "C:\\work\\project", "C:\\work\\project\\src\\file.ts");
+        expect(target).toEqual({ ok: false, error: "ABSOLUTE_PATH_NOT_SUPPORTED" });
+    });
+
     it("resolves a workspace-relative target to the joined and resolved path", () => {
         const pathResolver = createMockPathResolver();
         const target = resolveWorkspaceTarget(pathResolver, "/root/project", "src/file.ts");

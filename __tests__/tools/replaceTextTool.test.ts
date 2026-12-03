@@ -215,6 +215,22 @@ describe("ReplaceTextTool", () => {
         expect(result.content).toBe(AGENT_MESSAGES.ERROR_PATH_OUTSIDE_WORKSPACE);
     });
 
+    it("should reject an absolute path before reading or writing, even when it points inside the workspace", async () => {
+        const result = await tool.execute({ path: `${mockRootPath}/test.ts`, old_string: "old", new_string: "new" });
+        expect(result.success).toBe(false);
+        expect(result.content).toBe(AGENT_MESSAGES.ERROR_ABSOLUTE_PATH_NOT_SUPPORTED);
+        expect(fileReader.read).not.toHaveBeenCalled();
+        expect(fileWriter.write).not.toHaveBeenCalled();
+    });
+
+    it("should reject an absolute path outside the workspace with the absolute-path reason", async () => {
+        const result = await tool.execute({ path: "/etc/passwd", old_string: "old", new_string: "new" });
+        expect(result.success).toBe(false);
+        expect(result.content).toBe(AGENT_MESSAGES.ERROR_ABSOLUTE_PATH_NOT_SUPPORTED);
+        expect(fileReader.read).not.toHaveBeenCalled();
+        expect(fileWriter.write).not.toHaveBeenCalled();
+    });
+
     it("should return error if path is ignored", async () => {
         ignoreManager.shouldIgnore.mockResolvedValue(true);
         const result = await tool.execute({ path: "test.ts", old_string: "old", new_string: "new" });

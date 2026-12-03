@@ -57,6 +57,24 @@ describe("WriteFileTool", () => {
         expect(result.content).toBe(AGENT_MESSAGES.ERROR_PATH_OUTSIDE_WORKSPACE);
     });
 
+    it("should reject an absolute path before any file operation, even when it points inside the workspace", async () => {
+        const result = await tool.execute({ path: `${mockRootPath}/test.ts`, content: "test" });
+        expect(result.success).toBe(false);
+        expect(result.content).toBe(AGENT_MESSAGES.ERROR_ABSOLUTE_PATH_NOT_SUPPORTED);
+        expect(fileReader.read).not.toHaveBeenCalled();
+        expect(directoryCreator.mkdir).not.toHaveBeenCalled();
+        expect(fileWriter.write).not.toHaveBeenCalled();
+    });
+
+    it("should reject an absolute path outside the workspace with the absolute-path reason", async () => {
+        const result = await tool.execute({ path: "/etc/passwd", content: "test" });
+        expect(result.success).toBe(false);
+        expect(result.content).toBe(AGENT_MESSAGES.ERROR_ABSOLUTE_PATH_NOT_SUPPORTED);
+        expect(fileReader.read).not.toHaveBeenCalled();
+        expect(directoryCreator.mkdir).not.toHaveBeenCalled();
+        expect(fileWriter.write).not.toHaveBeenCalled();
+    });
+
     it("should return error if path is ignored", async () => {
         ignoreManager.shouldIgnore.mockResolvedValue(true);
 

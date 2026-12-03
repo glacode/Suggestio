@@ -5,7 +5,7 @@ import { BaseTool } from './baseTool.js';
 import { resolveWorkspaceTarget } from './pathContainment.js';
 
 const WriteFileSchema = z.object({
-    path: z.string().describe('The path of the file to edit (relative to workspace root).'),
+    path: z.string().describe('The path of the file to edit (relative to workspace root). Absolute paths are not supported.'),
     content: z.string().describe('The full new content of the file.'),
 }).strict();
 
@@ -23,7 +23,7 @@ export class WriteFileTool extends BaseTool<WriteFileArgs> {
             properties: {
                 path: {
                     type: 'string',
-                    description: 'The path of the file to edit (relative to workspace root).',
+                    description: 'The path of the file to edit (relative to workspace root). Absolute paths are not supported.',
                 },
                 content: {
                     type: 'string',

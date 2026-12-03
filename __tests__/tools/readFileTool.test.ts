@@ -197,6 +197,20 @@ describe("ReadFileTool", () => {
             expect(result.content).toBe(AGENT_MESSAGES.ERROR_PATH_OUTSIDE_WORKSPACE);
         });
 
+        it("should reject an absolute path before reading, even when it points inside the workspace", async () => {
+            const result = await tool.execute({ path: `${mockRootPath}/src/main.ts` });
+            expect(result.success).toBe(false);
+            expect(result.content).toBe(AGENT_MESSAGES.ERROR_ABSOLUTE_PATH_NOT_SUPPORTED);
+            expect(fileReader.read).not.toHaveBeenCalled();
+        });
+
+        it("should reject an absolute path outside the workspace with the absolute-path reason", async () => {
+            const result = await tool.execute({ path: "/etc/passwd" });
+            expect(result.success).toBe(false);
+            expect(result.content).toBe(AGENT_MESSAGES.ERROR_ABSOLUTE_PATH_NOT_SUPPORTED);
+            expect(fileReader.read).not.toHaveBeenCalled();
+        });
+
         it("should return an error when a workspace file cannot be read", async () => {
             const result = await tool.execute({ path: "missing.ts" });
             expect(result.success).toBe(false);

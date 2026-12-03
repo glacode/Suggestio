@@ -19,7 +19,7 @@ export class ListFilesTool extends BaseTool<ListFilesArgs> {
             properties: {
                 directory: {
                     type: 'string',
-                    description: 'The directory to list files from (relative to workspace root). Defaults to root if not provided.',
+                    description: 'The directory to list files from (relative to workspace root). Absolute paths are not supported. Defaults to root if not provided.',
                 },
                 recursive: {
                     type: 'boolean',

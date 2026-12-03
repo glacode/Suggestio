@@ -5,7 +5,7 @@ import { BaseTool } from './baseTool.js';
 import { resolveWorkspaceTarget } from './pathContainment.js';
 
 const ReadFileSchema = z.object({
-    path: z.string().describe('The path of the file to read (relative to workspace root).'),
+    path: z.string().describe('The path of the file to read (relative to workspace root). Absolute paths are not supported.'),
     start_line: z.number().optional().describe('The line number to start reading from (1-indexed). Use this for large files to avoid exceeding context limits.'),
     end_line: z.number().optional().describe('The line number to stop reading at (1-indexed). Use this for large files to avoid exceeding context limits.'),
 }).strict();
@@ -24,7 +24,7 @@ export class ReadFileTool extends BaseTool<ReadFileArgs> {
             properties: {
                 path: {
                     type: 'string',
-                    description: 'The path of the file to read (relative to workspace root).',
+                    description: 'The path of the file to read (relative to workspace root). Absolute paths are not supported.',
                 },
                 start_line: {
                     type: 'number',

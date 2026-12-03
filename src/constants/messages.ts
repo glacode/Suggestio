@@ -1,5 +1,6 @@
 export const AGENT_MESSAGES = {
     ERROR_NO_WORKSPACE: 'Error: No workspace open.',
+    ERROR_ABSOLUTE_PATH_NOT_SUPPORTED: 'Error: Paths must be relative to the workspace root (e.g. "src/index.ts"). Absolute paths are not supported.',
     ERROR_PATH_OUTSIDE_WORKSPACE: 'Error: Access denied. Path must be within the workspace.',
     ERROR_PATH_IGNORED: (path: string) => `Error: Access denied. The path '${path}' is ignored for security reasons.`,
     ERROR_TOOL_NOT_FOUND: (name: string) => `Error: Tool ${name} not found.`,

@@ -3,7 +3,7 @@ import { IPathResolver } from '../types.js';
 /**
  * The reason a workspace target could not be resolved to a safe path.
  */
-export type WorkspaceTargetError = 'NO_WORKSPACE' | 'OUTSIDE_WORKSPACE';
+export type WorkspaceTargetError = 'NO_WORKSPACE' | 'ABSOLUTE_PATH_NOT_SUPPORTED' | 'OUTSIDE_WORKSPACE';
 
 /**
  * The rejected outcome of resolving a workspace-relative target path.
@@ -43,9 +43,11 @@ export function isPathWithinWorkspace(
 }
 
 /**
- * Resolves a tool's user-supplied target (relative to the workspace root)
- * through the platform path semantics and verifies containment, so every
- * file tool shares one implementation of the workspace boundary.
+ * Resolves a tool's user-supplied target through the platform path
+ * semantics and verifies containment, so every file tool shares one
+ * implementation of the workspace boundary. Targets must be relative to
+ * the workspace root; absolute paths are rejected even when they point
+ * inside the workspace.
  */
 export function resolveWorkspaceTarget(
     pathResolver: IPathResolver,
@@ -54,6 +56,10 @@ export function resolveWorkspaceTarget(
 ): ResolvedWorkspaceTarget {
     if (!rootPath) {
         return { ok: false, error: 'NO_WORKSPACE' };
+    }
+
+    if (pathResolver.isAbsolute(rawRelativePath)) {
+        return { ok: false, error: 'ABSOLUTE_PATH_NOT_SUPPORTED' };
     }
 
     const fullPath = pathResolver.join(rootPath, rawRelativePath);

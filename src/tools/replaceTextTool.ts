@@ -5,7 +5,7 @@ import { BaseTool } from './baseTool.js';
 import { resolveWorkspaceTarget } from './pathContainment.js';
 
 const ReplaceTextSchema = z.object({
-    path: z.string().describe('The path of the file to edit (relative to workspace root).'),
+    path: z.string().describe('The path of the file to edit (relative to workspace root). Absolute paths are not supported.'),
     old_string: z.string().describe('The exact block of code to find. Must match exactly including indentation and newlines.'),
     new_string: z.string().describe('The new code to replace it with.'),
 }).strict();
@@ -24,7 +24,7 @@ export class ReplaceTextTool extends BaseTool<ReplaceTextArgs> {
             properties: {
                 path: {
                     type: 'string',
-                    description: 'The path of the file to edit (relative to workspace root).',
+                    description: 'The path of the file to edit (relative to workspace root). Absolute paths are not supported.',
                 },
                 old_string: {
                     type: 'string',

@@ -1,8 +1,14 @@
 import { z } from 'zod';
 import { IToolImplementation, IToolDefinition, IToolResult, IEventBus, IUserConfirmationPayload, IToolConfirmationPayload, IConfigContainer } from '../types.js';
 import { AGENT_MESSAGES } from '../constants/messages.js';
-import { WorkspaceTargetRejection } from './pathContainment.js';
+import { WorkspaceTargetError, WorkspaceTargetRejection } from './pathContainment.js';
 import { APP_EVENTS } from '../constants/protocol.js';
+
+const WORKSPACE_TARGET_ERROR_MESSAGES: Record<WorkspaceTargetError, string> = {
+    NO_WORKSPACE: AGENT_MESSAGES.ERROR_NO_WORKSPACE,
+    ABSOLUTE_PATH_NOT_SUPPORTED: AGENT_MESSAGES.ERROR_ABSOLUTE_PATH_NOT_SUPPORTED,
+    OUTSIDE_WORKSPACE: AGENT_MESSAGES.ERROR_PATH_OUTSIDE_WORKSPACE,
+};
 
 /**
  * Abstract base class for all tool implementations.
@@ -48,9 +54,7 @@ export abstract class BaseTool<T> implements IToolImplementation<T> {
      */
     protected workspaceTargetError(target: WorkspaceTargetRejection): IToolResult {
         return {
-            content: target.error === 'NO_WORKSPACE'
-                ? AGENT_MESSAGES.ERROR_NO_WORKSPACE
-                : AGENT_MESSAGES.ERROR_PATH_OUTSIDE_WORKSPACE,
+            content: WORKSPACE_TARGET_ERROR_MESSAGES[target.error],
             success: false
         };
     }
