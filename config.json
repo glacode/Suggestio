@@ -8,13 +8,6 @@
       "endpoint": "https://blockrun.ai/api/v1/chat/completions",
       "isApiKeyRequired": false
     },
-    "llm7-fast-noapikey": {
-      "endpoint": "https://api.llm7.io/v1/chat/completions",
-      "model": "fast",
-      "isApiKeyRequired": false,
-      "supportsTools": true,
-      "maxTokens": 1024
-    },
     "publicai-swiss-ai-apertus-v-1-5-70b": {
       "endpoint": "https://api.publicai.co/v1/chat/completions",
       "model": "swiss-ai/apertus-v1.5-70b",
