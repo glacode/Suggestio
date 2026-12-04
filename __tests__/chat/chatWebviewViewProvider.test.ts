@@ -141,6 +141,12 @@ describe('ChatWebviewViewProvider (integration, no vscode mocks)', () => {
     });
   };
 
+  const findProfileMetadataUpdate = (messages: MessageFromTheExtensionToTheWebview[]) =>
+    messages.find(
+      (message): message is Extract<MessageFromTheExtensionToTheWebview, { type: typeof EXTENSION_EVENTS.UPDATE_PROFILE_METADATA }> =>
+        'type' in message && message.type === EXTENSION_EVENTS.UPDATE_PROFILE_METADATA
+    );
+
   // `it` defines a single test case. This one checks if the webview is set up correctly,
   // receives its HTML content, and can handle messages to get AI responses (tokens and completion).
   it('sets up webview, sets html and handles messages (tokens + completion)', async () => {
@@ -880,5 +886,107 @@ describe('ChatWebviewViewProvider (integration, no vscode mocks)', () => {
     }
 
     expect(secretManager.getOrRequestAPIKey.mock.calls).toEqual([['CHAT_API_KEY']]);
+  });
+
+  it('refreshes profile metadata after editing an API key', async () => {
+    const vscodeApi = createMockVscodeApi();
+    const eventBus = new EventBus();
+    const mocks = createMocks();
+    const { configContainer, secretManager } = mocks;
+    const config = configContainer.config;
+    config.activeChatProfile = 'test-profile';
+    config.activeCompletionProfile = 'test-profile';
+    config.profiles = {
+        'test-profile': {
+          model: 'test-model',
+          endpoint: 'https://example.com/v1/chat/completions',
+          apiKeyIdentifier: 'TEST_KEY'
+        }
+    };
+
+    let storedKey: string | undefined;
+    secretManager.getSecret.mockImplementation(async () => storedKey);
+    secretManager.updateAPIKey.mockImplementation(async () => {
+      storedKey = 'new-key';
+    });
+
+    const profileAccessor: ILlmProviderAccessor = {
+      getChatProfiles: () => ['test-profile'],
+      getActiveChatProfile: () => 'test-profile'
+    };
+    const posted: MessageFromTheExtensionToTheWebview[] = [];
+    const webview = createMockWebview(posted);
+    const webviewView = createMockWebviewView(webview, 'X');
+    const deps = {
+      ...mocks,
+      eventBus,
+      vscodeApi,
+      chatHistoryManager: createMockPersistentHistoryManager(),
+      profileAccessor
+    };
+    const provider = createTestProvider(deps);
+
+    await provider.resolveWebviewView(webviewView);
+
+    if (webview.__handler) {
+      await webview.__handler({ command: WEBVIEW_COMMANDS.EDIT_API_KEY, identifier: 'TEST_KEY' });
+    }
+    await new Promise(resolve => setTimeout(resolve, 0));
+
+    const metadataUpdate = findProfileMetadataUpdate(posted);
+    expect(metadataUpdate?.metadata).toEqual([
+      expect.objectContaining({ id: 'test-profile', hasApiKey: true })
+    ]);
+  });
+
+  it('refreshes profile metadata after deleting an API key', async () => {
+    const vscodeApi = createMockVscodeApi();
+    const eventBus = new EventBus();
+    const mocks = createMocks();
+    const { configContainer, secretManager } = mocks;
+    const config = configContainer.config;
+    config.activeChatProfile = 'test-profile';
+    config.activeCompletionProfile = 'test-profile';
+    config.profiles = {
+        'test-profile': {
+          model: 'test-model',
+          endpoint: 'https://example.com/v1/chat/completions',
+          apiKeyIdentifier: 'TEST_KEY'
+        }
+    };
+
+    let storedKey: string | undefined = 'existing-key';
+    secretManager.getSecret.mockImplementation(async () => storedKey);
+    secretManager.deleteSecret.mockImplementation(async () => {
+      storedKey = undefined;
+    });
+
+    const profileAccessor: ILlmProviderAccessor = {
+      getChatProfiles: () => ['test-profile'],
+      getActiveChatProfile: () => 'test-profile'
+    };
+    const posted: MessageFromTheExtensionToTheWebview[] = [];
+    const webview = createMockWebview(posted);
+    const webviewView = createMockWebviewView(webview, 'X');
+    const deps = {
+      ...mocks,
+      eventBus,
+      vscodeApi,
+      chatHistoryManager: createMockPersistentHistoryManager(),
+      profileAccessor
+    };
+    const provider = createTestProvider(deps);
+
+    await provider.resolveWebviewView(webviewView);
+
+    if (webview.__handler) {
+      await webview.__handler({ command: WEBVIEW_COMMANDS.DELETE_API_KEY, identifier: 'TEST_KEY' });
+    }
+    await new Promise(resolve => setTimeout(resolve, 0));
+
+    const metadataUpdate = findProfileMetadataUpdate(posted);
+    expect(metadataUpdate?.metadata).toEqual([
+      expect.objectContaining({ id: 'test-profile', hasApiKey: false })
+    ]);
   });
 });

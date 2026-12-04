@@ -6,7 +6,7 @@ import type {
     IEventBus,
     WebviewMessage
 } from '../../types.js';
-import { WEBVIEW_COMMANDS } from '../../constants/protocol.js';
+import { APP_EVENTS, WEBVIEW_COMMANDS } from '../../constants/protocol.js';
 import { configProcessor } from '../../config/configProcessor.js';
 import type { IWebviewCommandHandler } from '../chatCommandHandler.js';
 
@@ -70,22 +70,22 @@ export class ProfileCommandHandler implements IWebviewCommandHandler {
 
     private async _handleEditApiKey(message: Extract<WebviewMessage, { command: typeof WEBVIEW_COMMANDS.EDIT_API_KEY }>): Promise<void> {
         await this._secretManager.updateAPIKey(message.identifier);
-        await configProcessor.updateProviders(
-            this._configContainer.config,
-            this._eventBus,
-            this._secretManager,
-            this._httpClient
-        );
+        await this._refreshProvidersAndNotify();
     }
 
     private async _handleDeleteApiKey(message: Extract<WebviewMessage, { command: typeof WEBVIEW_COMMANDS.DELETE_API_KEY }>): Promise<void> {
         await this._secretManager.deleteSecret(message.identifier);
+        await this._refreshProvidersAndNotify();
+    }
+
+    private async _refreshProvidersAndNotify(): Promise<void> {
         await configProcessor.updateProviders(
             this._configContainer.config,
             this._eventBus,
             this._secretManager,
             this._httpClient
         );
+        this._eventBus.emit(APP_EVENTS.CONFIG_CHANGED, undefined);
     }
 
     private async _handleAddProfile(message: Extract<WebviewMessage, { command: typeof WEBVIEW_COMMANDS.ADD_PROFILE }>): Promise<void> {
