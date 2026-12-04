@@ -375,15 +375,15 @@ class ConfigProcessor {
     ) {
         const { activeChatProfile, activeCompletionProfile, profiles } = config;
 
-        // Resolve API key for active (Chat) profile
+        // Resolve the active (Chat) profile's API key; forcePrompt may request it from the user if missing.
         if (activeChatProfile && profiles?.[activeChatProfile]) {
             await this.resolveAPIKeyInMemory(profiles[activeChatProfile], secretManager, forcePrompt);
         }
 
-        // Resolve API key for Completion profile if it's different
+        // Resolve the active (Completion) profile's API key when different; never request it from the user, even if missing.
         const targetCompletionProfileId = activeCompletionProfile || activeChatProfile;
         if (targetCompletionProfileId && targetCompletionProfileId !== activeChatProfile && profiles?.[targetCompletionProfileId]) {
-            await this.resolveAPIKeyInMemory(profiles[targetCompletionProfileId], secretManager, forcePrompt);
+            await this.resolveAPIKeyInMemory(profiles[targetCompletionProfileId], secretManager);
         }
     }
 

@@ -833,4 +833,52 @@ describe('ChatWebviewViewProvider (integration, no vscode mocks)', () => {
     expect(updateProvidersSpy).toHaveBeenCalledWith(expect.objectContaining({ activeChatProfile: config.activeChatProfile }), expect.anything(), expect.anything(), expect.anything(), true);
     updateProvidersSpy.mockRestore();
   });
+
+  it('does not prompt for a missing completion API key when sending a chat message', async () => {
+    const vscodeApi = createMockVscodeApi();
+    const eventBus = new EventBus();
+    const mocks = createMocks();
+    const { configContainer, secretManager } = mocks;
+    const config = configContainer.config;
+    config.activeChatProfile = 'chat-profile';
+    config.activeCompletionProfile = 'completion-profile';
+    config.profiles = {
+        'chat-profile': {
+          model: 'chat-model',
+          endpoint: 'https://chat.example.com/v1/chat/completions',
+          apiKeyIdentifier: 'CHAT_API_KEY'
+        },
+        'completion-profile': {
+          model: 'completion-model',
+          endpoint: 'https://completion.example.com/v1/chat/completions',
+          apiKeyIdentifier: 'COMPLETION_API_KEY'
+        }
+    };
+
+    secretManager.getSecret.mockResolvedValue(undefined);
+
+    const profileAccessor: ILlmProviderAccessor = {
+      getChatProfiles: () => ['chat-profile'],
+      getActiveChatProfile: () => 'chat-profile'
+    };
+    const deps = {
+      ...mocks,
+      eventBus,
+      vscodeApi,
+      chatHistoryManager: createMockPersistentHistoryManager(),
+      chatAgent: { run: async () => { } },
+      profileAccessor
+    };
+    const provider = createTestProvider(deps);
+
+    const webview = createMockWebview();
+    const webviewView = createMockWebviewView(webview, 'X');
+    await provider.resolveWebviewView(webviewView);
+
+    if (webview.__handler) {
+      await webview.__handler({ command: WEBVIEW_COMMANDS.SEND_MESSAGE, text: 'hello' });
+    }
+
+    expect(secretManager.getOrRequestAPIKey.mock.calls).toEqual([['CHAT_API_KEY']]);
+  });
 });
