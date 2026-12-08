@@ -82,8 +82,8 @@
       "apiKeyIdentifier": "NVIDIA_API_KEY",
       "isApiKeyRequired": true
     },
-    "openrouter-recursive-flint-v1-0-free": {
-      "model": "recursive/flint-v1.0:free",
+    "openrouter-recursive-flint-v1-1-free": {
+      "model": "recursive/flint-v1.1:free",
       "endpoint": "https://openrouter.ai/api/v1/chat/completions",
       "apiKeyIdentifier": "OPENROUTER_API_KEY",
       "isApiKeyRequired": true
