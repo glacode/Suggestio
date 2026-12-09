@@ -302,10 +302,16 @@ function getRecommendation(res) {
     return { text: 'UNKNOWN', class: '' };
 }
 
+function sortResultsAlphabetically(results) {
+    return [...results].sort((left, right) =>
+        left.name.localeCompare(right.name, undefined, { sensitivity: 'base' })
+    );
+}
+
 function generateHtmlReport(results) {
     const timestamp = new Date().toLocaleString();
 
-    const rows = results.map(r => {
+    const rows = sortResultsAlphabetically(results).map(r => {
         const rec = getRecommendation(r);
         const detail = r.detail || (r.error ? (typeof r.error === 'string' ? r.error : JSON.stringify(r.error)) : (r.reason || '-'));
         const extra = r.extraFields?.length > 0 ? r.extraFields.join(', ') : '-';
