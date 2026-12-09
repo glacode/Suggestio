@@ -72,6 +72,28 @@ describe("OpenAICompatibleProvider (Mocked)", () => {
     mockEventBus = createMockEventBus();
   });
 
+  it("should omit the Authorization header when no API key is configured", async () => {
+    mockHttpClient.post.mockResolvedValue(createMockResponse({
+      json: { choices: [{ message: { content: "ok" } }] }
+    }));
+
+    const provider = new OpenAICompatibleProvider({
+      httpClient: mockHttpClient,
+      endpoint,
+      apiKey: "",
+      model,
+      eventBus: mockEventBus,
+      maxRetries: 0,
+      initialDelay: 0
+    });
+
+    await provider.query(new TestPrompt([{ role: "user", content: "Hi" }]));
+
+    const callArgs = mockHttpClient.post.mock.calls[0][1];
+    if (!callArgs) { throw new Error("post not called"); }
+    expect(callArgs.headers).toEqual({ "Content-Type": "application/json" });
+  });
+
   it("should not get a trimmed response from the query method", async () => {
     mockHttpClient.post.mockResolvedValue(createMockResponse({
       json: { choices: [{ message: { content: "  Hello World  " } }] }

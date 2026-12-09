@@ -123,6 +123,16 @@ export class OpenAICompatibleProvider implements ILlmProvider {
     });
   }
 
+  private createRequestHeaders(): Record<string, string> {
+    const headers: Record<string, string> = {
+      "Content-Type": "application/json",
+    };
+    if (this.apiKey) {
+      headers.Authorization = `Bearer ${this.apiKey}`;
+    }
+    return headers;
+  }
+
   /**
    * Sends a POST request to the provider's endpoint using the injected httpClient.
    * 
@@ -132,10 +142,7 @@ export class OpenAICompatibleProvider implements ILlmProvider {
    */
   private async post(body: OpenAIRequestBody, signal?: AbortSignal): Promise<IHttpResponse> {
     return await this.httpClient.post(this.endpoint, {
-      headers: {
-        Authorization: `Bearer ${this.apiKey}`,
-        "Content-Type": "application/json",
-      },
+      headers: this.createRequestHeaders(),
       body: JSON.stringify(body),
       signal,
     });
