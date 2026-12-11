@@ -5,6 +5,26 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.1.11] - 2026-12-11
+
+### Added
+- **Grouped Chat Profiles:** the model picker now separates **Your Profiles**, **Free no API Key**, and **Free with API Key**; the active profile is bold and full profile IDs are available as tooltips.
+- **Recursive Flint v1.1 (via OpenRouter):** added `openrouter-recursive-flint-v1-1-free`, keyed with `OPENROUTER_API_KEY`.
+
+### Changed
+- **Bundled Profile Catalog:** the catalog now ships 15 profiles after replacing delisted entries, and the duplicated NVIDIA profile ID was corrected.
+- **API Key Prompts:** Suggestio now prompts only for the active chat profile's key and refreshes key badges after edits or deletions.
+
+### Removed
+- **Delisted Profiles:** removed llm7, Kilo dots, Mistral Ministral 14B, OpenRouter Cohere North Mini Code, and the two Hugging Face profiles.
+
+### Fixed
+- **Keyless Profiles:** requests from profiles without an API key no longer send an empty `Authorization` header, restoring the default Kilo Nemotron and Blockrun profiles.
+- **Workspace Path Safety:** centralized workspace containment now rejects absolute paths, blocks sibling-prefix escapes, and returns read errors instead of overwriting files blindly.
+
+### Security
+- **Dependency Audit:** cleared all 13 npm audit findings via in-range transitive updates, including dompurify, minimatch, glob, cross-spawn, and ws; `npm audit` now reports zero vulnerabilities.
+
 ## [0.1.10] - 2026-11-14
 
 ### Added

@@ -42,6 +42,8 @@ Unlock more free models with free API keys from providers like [OpenRouter](http
 4. **Add your key:** Click the **Gear icon** (Settings) in the chat view.
 5. **Paste & Go:** Select a keyed profile, paste your API key, and you're ready to code — switch profiles any time.
 
+The model picker groups profiles under **Your Profiles**, **Free no API Key**, and **Free with API Key**; the active profile is bold, and hovering shows the full profile ID.
+
 ![Set Api Key Demo](resources/setApiKeyDemo.gif)
 
 ---
@@ -58,19 +60,18 @@ Unlock more free models with free API keys from providers like [OpenRouter](http
 
 Suggestio is designed to leverage providers that offer generous free tiers. Here are our current recommendations for high-quality models that can be used without a paid subscription:
 
-- **Kilo Gateway (No API Key Required):** Two bundled profiles — NVIDIA's Nemotron 3.5 Super VL, now Suggestio's default active chat profile, and dots-3-note-preview — run through Kilo's free Gateway without an API key.
+- **Kilo Gateway (No API Key Required):** The bundled NVIDIA Nemotron 3.5 Super VL profile — now Suggestio's default active chat profile — runs through Kilo's free Gateway without an API key.
 - **NVIDIA Lightning via Blockrun (No API Key Required):** The bundled blockrun.ai provider serves NVIDIA's Nemotron 3.5 Lightning without an API key — a reliable, tool-calling route to Suggestio's agentic features right out of the box.
 - **Google Gemini 3.5 Flash Lite:** A lightweight, fast Gemini tier with native tool-calling support — great for quick agentic tasks.
 - **Qwen 3.8 27B (via Groq):** The default inline completion profile and the strongest completion quality we've measured so far — a fast, free coding model on Groq's free tier.
 - **MiniMax M3.1 Flash (via NVIDIA NIM):** The new generation of MiniMax's coding model returns to NVIDIA's free endpoint registry, with low-latency generation and tool-calling support for agentic tasks.
 - **Z.ai GLM 4.7 Flash:** A fast free coding model from Zhipu AI, ready out of the box with tool-calling support.
-- **Cohere North Mini Code (via OpenRouter):** A free coding-specialized model.
 
 ---
 
 ## ⚖️ Provider Terms
 
-Suggestio connects to third-party model providers. Whether you use an API key or a keyless endpoint (such as Kilo's free Gateway or the bundled llm7.io profiles), your use of that model is governed by the provider's own terms of service. You are responsible for reviewing and complying with those terms. For example, see [Kilo's Terms](https://kilo.ai/terms).
+Suggestio connects to third-party model providers. Whether you use an API key or a keyless endpoint (such as Kilo's free Gateway or the bundled Blockrun endpoint), your use of that model is governed by the provider's own terms of service. You are responsible for reviewing and complying with those terms. For example, see [Kilo's Terms](https://kilo.ai/terms).
 
 ---
 
