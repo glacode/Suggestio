@@ -50,22 +50,43 @@ function checkEnvFile() {
 //  Security & API Key Resolution
 // --------------------------------------------------------------------------------
 
-/**
- * Resolves the API key for a specific profile, ensuring strict isolation.
- * Only the environment variable explicitly named in apiKeyIdentifier is used.
- */
-function resolveApiKeyForProfile(profile) {
+function getRequiredApiKeyIdentifier(profile) {
     if (profile.isApiKeyRequired === false) {
-        return 'unused';
+        return null;
     }
+    return profile.apiKeyIdentifier || null;
+}
 
-    const identifier = profile.apiKeyIdentifier;
+function extractApiKeyIdentifiers(profiles) {
+    const apiKeyIdentifiers = new Set();
+    for (const profile of Object.values(profiles)) {
+        const requiredIdentifier = getRequiredApiKeyIdentifier(profile);
+        if (requiredIdentifier) {
+            apiKeyIdentifiers.add(requiredIdentifier);
+        }
+    }
+    return apiKeyIdentifiers;
+}
+
+function createApiKeyValueSnapshotByIdentifier(apiKeyIdentifiers) {
+    const apiKeySnapshot = new Map();
+    for (const identifier of apiKeyIdentifiers) {
+        apiKeySnapshot.set(identifier, process.env[identifier] || null);
+    }
+    return apiKeySnapshot;
+}
+
+/**
+ * Resolves the API key for a specific profile from the startup snapshot.
+ * Only the identifier explicitly named in apiKeyIdentifier is used.
+ */
+function resolveApiKeyForProfile(profile, apiKeySnapshot) {
+    const identifier = getRequiredApiKeyIdentifier(profile);
     if (!identifier) {
         return 'unused';
     }
 
-    const envValue = process.env[identifier];
-    return envValue || null;
+    return apiKeySnapshot.get(identifier) ?? null;
 }
 
 // --------------------------------------------------------------------------------
@@ -208,13 +229,14 @@ function analyzeResponse(name, httpResult) {
     }
 }
 
-async function testProfile(name, profile, isHeavy) {
-    const apiKey = resolveApiKeyForProfile(profile);
+async function testProfile(name, profile, isHeavy, apiKeySnapshot) {
+    const apiKey = resolveApiKeyForProfile(profile, apiKeySnapshot);
     if (apiKey === null) {
         return { 
             name, 
             status: 'skipped', 
             reason: `Missing ENV: ${profile.apiKeyIdentifier}`,
+            model: profile.model,
             supportsTools: profile.supportsTools !== false,
             excludeFromChat: !!profile.excludeFromChat
         };
@@ -267,7 +289,7 @@ function displayCandidates(candidates) {
 
     console.log("\nOptions:");
     console.log("- Enter numbers separated by commas (e.g., 1,4,5)");
-    console.log("- Enter 'all' to test all with keys");
+    console.log("- Enter 'all' to test all bundled profiles");
     console.log("- Press Enter to cancel");
 }
 
@@ -415,12 +437,16 @@ async function main() {
     checkEnvFile();
     const config = loadConfig();
     const profiles = config.profiles || {};
+    const apiKeyIdentifiers = extractApiKeyIdentifiers(profiles);
+    const apiKeySnapshot = createApiKeyValueSnapshotByIdentifier(apiKeyIdentifiers);
+    const loadedApiKeyCount = [...apiKeySnapshot.values()].filter(value => value !== null).length;
+    console.log(`[i] API key snapshot complete (${loadedApiKeyCount}/${apiKeySnapshot.size} values); you can now empty .env.`);
 
     displayHeader(isHeavy);
 
     const candidates = Object.keys(profiles).map((name, index) => {
         const p = profiles[name];
-        const apiKey = resolveApiKeyForProfile(p);
+        const apiKey = resolveApiKeyForProfile(p, apiKeySnapshot);
         return {
             index: index + 1,
             name,
@@ -435,7 +461,7 @@ async function main() {
     const answer = await question("\nWhich profiles to test? ");
     let selectedIndices = [];
     if (answer.toLowerCase() === 'all') {
-        selectedIndices = candidates.filter(c => c.hasKey).map(c => c.index);
+        selectedIndices = candidates.map(c => c.index);
     } else if (answer.trim()) {
         selectedIndices = answer.split(',').map(s => parseInt(s.trim())).filter(n => !isNaN(n));
     }
@@ -452,7 +478,7 @@ async function main() {
     const results = [];
     for (let i = 0; i < toTest.length; i++) {
         const c = toTest[i];
-        const res = await testProfile(c.name, profiles[c.name], isHeavy);
+        const res = await testProfile(c.name, profiles[c.name], isHeavy, apiKeySnapshot);
         results.push(res);
         logResult(res);
 
