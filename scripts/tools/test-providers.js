@@ -432,30 +432,44 @@ function generateHtmlReport(results) {
 //  Main Orchestration
 // --------------------------------------------------------------------------------
 
-async function main() {
-    const isHeavy = process.argv.includes('--heavy');
-    checkEnvFile();
+function parseCliOptions(argv) {
+    return {
+        isHeavy: argv.includes('--heavy')
+    };
+}
+
+function loadProfilesWithApiKeySnapshot() {
     const config = loadConfig();
     const profiles = config.profiles || {};
     const apiKeyIdentifiers = extractApiKeyIdentifiers(profiles);
     const apiKeySnapshot = createApiKeyValueSnapshotByIdentifier(apiKeyIdentifiers);
     const loadedApiKeyCount = [...apiKeySnapshot.values()].filter(value => value !== null).length;
     console.log(`[i] API key snapshot complete (${loadedApiKeyCount}/${apiKeySnapshot.size} values); you can now empty .env.`);
+    return { profiles, apiKeySnapshot };
+}
 
-    displayHeader(isHeavy);
-
-    const candidates = Object.keys(profiles).map((name, index) => {
-        const p = profiles[name];
-        const apiKey = resolveApiKeyForProfile(p, apiKeySnapshot);
+function buildProfileCandidates(profiles, apiKeySnapshot) {
+    return Object.keys(profiles).map((name, index) => {
+        const profile = profiles[name];
+        const apiKey = resolveApiKeyForProfile(profile, apiKeySnapshot);
         return {
             index: index + 1,
             name,
-            model: p.model,
+            model: profile.model,
             hasKey: apiKey !== null,
-            apiKeyIdentifier: p.apiKeyIdentifier || (p.isApiKeyRequired === false ? 'None' : 'Default')
+            apiKeyIdentifier: profile.apiKeyIdentifier || (profile.isApiKeyRequired === false ? 'None' : 'Default')
         };
     });
+}
 
+async function main() {
+    const { isHeavy } = parseCliOptions(process.argv);
+    checkEnvFile();
+    const { profiles, apiKeySnapshot } = loadProfilesWithApiKeySnapshot();
+
+    displayHeader(isHeavy);
+
+    const candidates = buildProfileCandidates(profiles, apiKeySnapshot);
     displayCandidates(candidates);
 
     const answer = await askQuestion("\nWhich profiles to test? ");
