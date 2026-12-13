@@ -15,7 +15,7 @@ const HTML_OUTPUT_PATH = path.join(__dirname, 'test-providers.html');
 const DELAY_BETWEEN_REQUESTS_MS = 1500;
 const REQUEST_TIMEOUT_MS = 180000;
 
-const rl = readline.createInterface({
+const readlineInterface = readline.createInterface({
     input: process.stdin,
     output: process.stdout
 });
@@ -27,7 +27,7 @@ const EXTENSION_SYSTEM_PROMPT = "You are a code assistant. You can use tools to 
 //  Utilities
 // --------------------------------------------------------------------------------
 
-const question = (query) => new Promise((resolve) => rl.question(query, resolve));
+const askQuestion = (query) => new Promise((resolve) => readlineInterface.question(query, resolve));
 
 function loadConfig() {
     if (!fs.existsSync(CONFIG_PATH)) {
@@ -458,7 +458,7 @@ async function main() {
 
     displayCandidates(candidates);
 
-    const answer = await question("\nWhich profiles to test? ");
+    const answer = await askQuestion("\nWhich profiles to test? ");
     let selectedIndices = [];
     if (answer.toLowerCase() === 'all') {
         selectedIndices = candidates.map(c => c.index);
@@ -468,7 +468,7 @@ async function main() {
 
     if (selectedIndices.length === 0) {
         console.log("No profiles selected. Exiting.");
-        rl.close();
+        readlineInterface.close();
         return;
     }
 
@@ -497,11 +497,11 @@ async function main() {
 
     generateHtmlReport(results);
 
-    rl.close();
+    readlineInterface.close();
 }
 
 main().catch(err => {
     console.error("Fatal Error:", err);
-    rl.close();
+    readlineInterface.close();
     process.exit(1);
 });
