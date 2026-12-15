@@ -462,60 +462,77 @@ function buildProfileCandidates(profiles, apiKeySnapshot) {
     });
 }
 
-async function main() {
-    const { isHeavy } = parseCliOptions(process.argv);
-    checkEnvFile();
-    const { profiles, apiKeySnapshot } = loadProfilesWithApiKeySnapshot();
-
-    displayHeader(isHeavy);
-
-    const candidates = buildProfileCandidates(profiles, apiKeySnapshot);
-    displayCandidates(candidates);
-
+async function selectProfileCandidates(candidates) {
     const answer = await askQuestion("\nWhich profiles to test? ");
-    let selectedIndices = [];
     if (answer.toLowerCase() === 'all') {
-        selectedIndices = candidates.map(c => c.index);
-    } else if (answer.trim()) {
-        selectedIndices = answer.split(',').map(s => parseInt(s.trim())).filter(n => !isNaN(n));
+        return candidates;
+    }
+    if (!answer.trim()) {
+        return [];
     }
 
-    if (selectedIndices.length === 0) {
-        console.log("No profiles selected. Exiting.");
-        readlineInterface.close();
-        return;
-    }
+    const selectedIndices = answer
+        .split(',')
+        .map(value => parseInt(value.trim()))
+        .filter(index => !isNaN(index));
 
-    const toTest = candidates.filter(c => selectedIndices.includes(c.index));
-    console.log(`\n=== Starting Probe (${toTest.length} profiles) ===\n`);
+    return candidates.filter(candidate => selectedIndices.includes(candidate.index));
+}
+
+async function runProfileProbes(profilesToTest, profiles, isHeavy, apiKeySnapshot) {
+    console.log(`\n=== Starting Probe (${profilesToTest.length} profiles) ===\n`);
 
     const results = [];
-    for (let i = 0; i < toTest.length; i++) {
-        const c = toTest[i];
-        const res = await testProfile(c.name, profiles[c.name], isHeavy, apiKeySnapshot);
-        results.push(res);
-        logResult(res);
+    for (let i = 0; i < profilesToTest.length; i++) {
+        const candidate = profilesToTest[i];
+        const result = await testProfile(candidate.name, profiles[candidate.name], isHeavy, apiKeySnapshot);
+        results.push(result);
+        logResult(result);
 
-        if (i < toTest.length - 1 && res.status !== 'skipped') {
-            await new Promise(r => setTimeout(r, DELAY_BETWEEN_REQUESTS_MS));
+        if (i < profilesToTest.length - 1 && result.status !== 'skipped') {
+            await new Promise(resolve => setTimeout(resolve, DELAY_BETWEEN_REQUESTS_MS));
         }
     }
 
+    return results;
+}
+
+function displayFinalSummary(results) {
     console.log("\n=== Final Summary ===");
-    console.table(results.map(r => ({
-        Profile: r.name,
-        Status: r.status,
-        Reasoning: r.features?.reasoning ? '✅' : '❌',
-        Detail: r.detail || (typeof r.error === 'string' ? r.error : JSON.stringify(r.error)) || r.reason
+    console.table(results.map(result => ({
+        Profile: result.name,
+        Status: result.status,
+        Reasoning: result.features?.reasoning ? '✅' : '❌',
+        Detail: result.detail || (typeof result.error === 'string' ? result.error : JSON.stringify(result.error)) || result.reason
     })));
+}
 
-    generateHtmlReport(results);
+async function main() {
+    try {
+        const { isHeavy } = parseCliOptions(process.argv);
+        checkEnvFile();
+        const { profiles, apiKeySnapshot } = loadProfilesWithApiKeySnapshot();
 
-    readlineInterface.close();
+        displayHeader(isHeavy);
+
+        const candidates = buildProfileCandidates(profiles, apiKeySnapshot);
+        displayCandidates(candidates);
+
+        const profilesToTest = await selectProfileCandidates(candidates);
+        if (profilesToTest.length === 0) {
+            console.log("No profiles selected. Exiting.");
+            return;
+        }
+
+        const results = await runProfileProbes(profilesToTest, profiles, isHeavy, apiKeySnapshot);
+        displayFinalSummary(results);
+        generateHtmlReport(results);
+    } finally {
+        readlineInterface.close();
+    }
 }
 
 main().catch(err => {
     console.error("Fatal Error:", err);
-    readlineInterface.close();
     process.exit(1);
 });
