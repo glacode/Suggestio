@@ -330,8 +330,9 @@ function sortResultsAlphabetically(results) {
     );
 }
 
-function generateHtmlReport(results) {
+function generateHtmlReport(results, isHeavy) {
     const timestamp = new Date().toLocaleString();
+    const probeMode = isHeavy ? 'HEAVY' : 'LIGHT';
 
     const rows = sortResultsAlphabetically(results).map(r => {
         const rec = getRecommendation(r);
@@ -399,7 +400,7 @@ function generateHtmlReport(results) {
 </head>
 <body>
     <h1>LLM Provider Test Results</h1>
-    <div class="timestamp">Generated on: ${timestamp}</div>
+    <div class="timestamp">Probe mode: ${probeMode} | Generated on: ${timestamp}</div>
     <div class="table-wrapper">
         <table>
             <thead>
@@ -526,7 +527,7 @@ async function main() {
 
         const results = await runProfileProbes(profilesToTest, profiles, isHeavy, apiKeySnapshot);
         displayFinalSummary(results);
-        generateHtmlReport(results);
+        generateHtmlReport(results, isHeavy);
     } finally {
         readlineInterface.close();
     }
