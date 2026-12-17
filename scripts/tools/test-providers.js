@@ -14,6 +14,8 @@ const HTML_OUTPUT_PATH = path.join(__dirname, 'test-providers.html');
 
 const DELAY_BETWEEN_REQUESTS_MS = 1500;
 const REQUEST_TIMEOUT_MS = 180000;
+const MAX_RETRIES = 2;
+const INITIAL_RETRY_DELAY_MS = 1000;
 
 const readlineInterface = readline.createInterface({
     input: process.stdin,
@@ -136,6 +138,13 @@ function createRequestHeaders(apiKey) {
     return headers;
 }
 
+class RequestTimeoutError extends Error {
+    constructor(timeoutMs) {
+        super(`Request timed out after ${timeoutMs / 1000}s - no response`);
+        this.name = 'RequestTimeoutError';
+    }
+}
+
 /**
  * Performs the full HTTP exchange (request + JSON body read) under a hard
  * deadline. The abort signal covers both phases: a hung connection and a
@@ -150,12 +159,36 @@ async function fetchJsonWithTimeout(endpoint, options) {
         return { response, data };
     } catch (error) {
         if (abortController.signal.aborted) {
-            throw new Error(`Request timed out after ${REQUEST_TIMEOUT_MS / 1000}s - no response`);
+            throw new RequestTimeoutError(REQUEST_TIMEOUT_MS);
         }
         throw error;
     } finally {
         clearTimeout(timeoutId);
     }
+}
+
+function isTransientHttpStatus(status) {
+    return status === 429 || (status >= 500 && status <= 599);
+}
+
+function isRetryableRequestError(error) {
+    return !(error instanceof RequestTimeoutError);
+}
+
+function getRetryDelayMs(retryIndex) {
+    return INITIAL_RETRY_DELAY_MS * Math.pow(2, retryIndex);
+}
+
+function getErrorMessage(error) {
+    return error instanceof Error ? error.message : String(error);
+}
+
+function waitForRetry(delayMs) {
+    return new Promise(resolve => setTimeout(resolve, delayMs));
+}
+
+function logRetry(retryNumber, delayMs, reason) {
+    console.log(`    [~] Retrying in ${delayMs / 1000}s (retry ${retryNumber}/${MAX_RETRIES}) after ${reason}`);
 }
 
 function collectTokenHeaders(response) {
@@ -169,7 +202,7 @@ function collectTokenHeaders(response) {
     return tokenHeaders;
 }
 
-async function performHttpRequest(endpoint, payload, apiKey) {
+async function performHttpRequestOnce(endpoint, payload, apiKey) {
     const { response, data } = await fetchJsonWithTimeout(endpoint, {
         method: 'POST',
         headers: createRequestHeaders(apiKey),
@@ -181,6 +214,28 @@ async function performHttpRequest(endpoint, payload, apiKey) {
         data,
         tokenHeaders: collectTokenHeaders(response)
     };
+}
+
+async function performHttpRequest(endpoint, payload, apiKey) {
+    for (let retryIndex = 0; retryIndex <= MAX_RETRIES; retryIndex++) {
+        try {
+            const httpResult = await performHttpRequestOnce(endpoint, payload, apiKey);
+            if (retryIndex < MAX_RETRIES && isTransientHttpStatus(httpResult.status)) {
+                const delayMs = getRetryDelayMs(retryIndex);
+                logRetry(retryIndex + 1, delayMs, `HTTP ${httpResult.status}`);
+                await waitForRetry(delayMs);
+                continue;
+            }
+            return httpResult;
+        } catch (error) {
+            if (retryIndex >= MAX_RETRIES || !isRetryableRequestError(error)) {
+                throw error;
+            }
+            const delayMs = getRetryDelayMs(retryIndex);
+            logRetry(retryIndex + 1, delayMs, getErrorMessage(error));
+            await waitForRetry(delayMs);
+        }
+    }
 }
 
 function analyzeResponse(name, httpResult) {
