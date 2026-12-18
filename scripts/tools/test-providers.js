@@ -239,7 +239,7 @@ async function performHttpRequest(endpoint, payload, apiKey) {
 }
 
 function analyzeResponse(name, httpResult) {
-    const { ok, data, tokenHeaders } = httpResult;
+    const { ok, status: httpStatus, data, tokenHeaders } = httpResult;
 
     const KNOWN_ROOT_KEYS = ['id', 'object', 'created', 'model', 'choices', 'usage', 'system_fingerprint'];
     const KNOWN_CHOICE_KEYS = ['index', 'message', 'logprobs', 'finish_reason'];
@@ -261,6 +261,7 @@ function analyzeResponse(name, httpResult) {
     if (!ok) {
         return {
             name,
+            httpStatus,
             status: 'fail',
             error: data.error || data,
             features: { reasoning: false, tokenHeaders: Object.keys(tokenHeaders).length > 0 },
@@ -278,9 +279,9 @@ function analyzeResponse(name, httpResult) {
     };
 
     if (hasToolCall) {
-        return { name, status: 'success', detail: 'Tool Call Generated', features, tokenHeaders, extraFields };
+        return { name, httpStatus, status: 'success', detail: 'Tool Call Generated', features, tokenHeaders, extraFields };
     } else {
-        return { name, status: 'text-only', detail: choice?.message?.content?.substring(0, 50).replace(/\n/g, ' ') + '...', features, tokenHeaders, extraFields };
+        return { name, httpStatus, status: 'text-only', detail: choice?.message?.content?.substring(0, 50).replace(/\n/g, ' ') + '...', features, tokenHeaders, extraFields };
     }
 }
 
@@ -348,12 +349,16 @@ function displayCandidates(candidates) {
     console.log("- Press Enter to cancel");
 }
 
+function formatHttpStatusSuffix(result) {
+    return result.httpStatus ? ` (HTTP ${result.httpStatus})` : '';
+}
+
 function logResult(res) {
     if (res.status === 'success' || res.status === 'text-only') {
         const statusLabel = res.status === 'success' ? '[+]' : '[-]';
         console.log(`${statusLabel} ${res.name}: ${res.detail}`);
     } else if (res.status === 'fail' || res.status === 'error') {
-        console.log(`[!] ${res.name}: Failed`);
+        console.log(`[!] ${res.name}: Failed${formatHttpStatusSuffix(res)}`);
         if (res.error) {
             console.log(`    Error: ${typeof res.error === 'string' ? res.error : JSON.stringify(res.error)}`);
         }
@@ -400,7 +405,7 @@ function generateHtmlReport(results, isHeavy) {
                 <td>${r.model}</td>
                 <td class="small-col">${r.supportsTools ? '✅' : '❌'}</td>
                 <td class="small-col">${r.excludeFromChat ? '🚫' : '✅'}</td>
-                <td class="${r.status}">${r.status.toUpperCase()}</td>
+                <td class="${r.status}">${r.status.toUpperCase()}${formatHttpStatusSuffix(r)}</td>
                 <td>${r.features?.reasoning ? '✅' : '❌'}</td>
                 <td class="detail">${detail}</td>
                 <td class="extra">${extra}</td>
@@ -557,7 +562,7 @@ function displayFinalSummary(results) {
     console.log("\n=== Final Summary ===");
     console.table(results.map(result => ({
         Profile: result.name,
-        Status: result.status,
+        Status: `${result.status}${formatHttpStatusSuffix(result)}`,
         Reasoning: result.features?.reasoning ? '✅' : '❌',
         Detail: result.detail || (typeof result.error === 'string' ? result.error : JSON.stringify(result.error)) || result.reason
     })));
