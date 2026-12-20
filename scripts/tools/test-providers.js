@@ -16,6 +16,7 @@ const DELAY_BETWEEN_REQUESTS_MS = 1500;
 const REQUEST_TIMEOUT_MS = 180000;
 const MAX_RETRIES = 2;
 const INITIAL_RETRY_DELAY_MS = 1000;
+const EXPECTED_TOOL_NAME = 'list_files';
 
 const readlineInterface = readline.createInterface({
     input: process.stdin,
@@ -112,7 +113,7 @@ function createTestPayload(model, isHeavy) {
             {
                 type: 'function',
                 function: {
-                    name: 'list_files',
+                    name: EXPECTED_TOOL_NAME,
                     description: 'List files in the workspace directory.',
                     parameters: {
                         type: 'object',
@@ -238,6 +239,56 @@ async function performHttpRequest(endpoint, payload, apiKey) {
     }
 }
 
+function validateToolCallArguments(rawArguments) {
+    if (typeof rawArguments !== 'string') {
+        return 'arguments must be a JSON string';
+    }
+
+    let parsedArguments;
+    try {
+        parsedArguments = JSON.parse(rawArguments);
+    } catch (error) {
+        return `invalid JSON (${error.message})`;
+    }
+
+    const isJsonObject = parsedArguments !== null
+        && typeof parsedArguments === 'object'
+        && !Array.isArray(parsedArguments);
+    return isJsonObject ? null : 'arguments must parse to a JSON object';
+}
+
+function validateToolCall(toolCall, toolCallIndex) {
+    const functionName = toolCall?.function?.name;
+    if (functionName !== EXPECTED_TOOL_NAME) {
+        return `Tool call ${toolCallIndex} returned unexpected function '${functionName}' (expected '${EXPECTED_TOOL_NAME}')`;
+    }
+
+    const argumentValidationError = validateToolCallArguments(toolCall.function.arguments);
+    if (argumentValidationError) {
+        return `Tool call ${toolCallIndex} (${EXPECTED_TOOL_NAME}) has invalid arguments: ${argumentValidationError}`;
+    }
+
+    return null;
+}
+
+function validateToolCalls(toolCalls) {
+    if (toolCalls === undefined || toolCalls === null) {
+        return null;
+    }
+    if (!Array.isArray(toolCalls)) {
+        return 'tool_calls must be an array';
+    }
+
+    for (let index = 0; index < toolCalls.length; index++) {
+        const validationError = validateToolCall(toolCalls[index], index + 1);
+        if (validationError) {
+            return validationError;
+        }
+    }
+
+    return null;
+}
+
 function analyzeResponse(name, httpResult) {
     const { ok, status: httpStatus, data, tokenHeaders } = httpResult;
 
@@ -270,7 +321,7 @@ function analyzeResponse(name, httpResult) {
         };
     }
 
-    const hasToolCall = !!choice?.message?.tool_calls;
+    const toolCalls = choice?.message?.tool_calls;
     const hasReasoning = !!(choice?.message?.reasoning_content || choice?.message?.reasoning);
 
     const features = {
@@ -278,7 +329,13 @@ function analyzeResponse(name, httpResult) {
         tokenHeaders: Object.keys(tokenHeaders).length > 0
     };
 
-    if (hasToolCall) {
+    const toolCallValidationError = validateToolCalls(toolCalls);
+    if (toolCallValidationError) {
+        return { name, httpStatus, status: 'fail', error: toolCallValidationError, features, tokenHeaders, extraFields };
+    }
+
+    const hasValidToolCalls = Array.isArray(toolCalls) && toolCalls.length > 0;
+    if (hasValidToolCalls) {
         return { name, httpStatus, status: 'success', detail: 'Tool Call Generated', features, tokenHeaders, extraFields };
     } else {
         return { name, httpStatus, status: 'text-only', detail: choice?.message?.content?.substring(0, 50).replace(/\n/g, ' ') + '...', features, tokenHeaders, extraFields };
