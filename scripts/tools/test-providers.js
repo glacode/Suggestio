@@ -436,7 +436,7 @@ function logResult(res) {
 function getRecommendation(res) {
     if (res.status === 'skipped') { return { text: 'SKIPPED', class: 'warn' }; }
     if (res.status === 'error' || res.status === 'fail') { return { text: 'REMOVE ENTIRELY', class: 'critical' }; }
-    if (res.status === 'text-only') { return { text: 'REMOVE FROM CHAT', class: 'warn' }; }
+    if (res.status === 'text-only') { return { text: 'NO TOOL CALL — REVIEW', class: 'warn' }; }
     if (res.status === 'success') { return { text: 'KEEP', class: 'success' }; }
     return { text: 'UNKNOWN', class: '' };
 }
