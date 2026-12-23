@@ -1144,6 +1144,19 @@ describe('ChatManager Unit Tests', () => {
             expect(userMsg.textContent).toBe('message from backend');
         });
 
+        it('should ignore messages from an unknown sender', () => {
+            window.dispatchEvent(new MessageEvent('message', {
+                data: {
+                    sender: 'unknown-sender',
+                    type: EXTENSION_EVENTS.TOKENS,
+                    text: 'ignored token'
+                }
+            }));
+
+            expect(document.querySelector('#chat .message')).toBeNull();
+            expect(mockVscode.messages).toHaveLength(0);
+        });
+
         it('should wrap long unbroken text in user message bubbles', () => {
             loadChatStyles();
             const longString = '{},"finish_reason":"stop","logprobs":null}],"created":1789866071,"model":"meta/muse-glimmer-30b","service_tier":null,"system_fingerprint":null,"object":"chat.completion.chunk","usage":{"prompt_tokens":12404,"completion_tokens":9,"total_tokens":12413,"prompt_tokens_details":';
@@ -1532,6 +1545,37 @@ describe('ChatManager Unit Tests', () => {
                 }
             }));
             expect(document.getElementById(`tool-${toolCallId}`)).toBeTruthy();
+        });
+
+        it('should not start a spinner when TOOL_STARTED references an unknown tool call', () => {
+            const existingToolCallId = 'known-tool';
+            const unknownToolCallId = 'unknown-tool';
+
+            window.dispatchEvent(new MessageEvent('message', {
+                data: {
+                    sender: MESSAGE_SENDERS.ASSISTANT,
+                    type: EXTENSION_EVENTS.TOOL_START,
+                    toolCallId: existingToolCallId,
+                    toolName: 'test_tool',
+                    args: '{}'
+                }
+            }));
+
+            window.dispatchEvent(new MessageEvent('message', {
+                data: {
+                    sender: MESSAGE_SENDERS.ASSISTANT,
+                    type: EXTENSION_EVENTS.TOOL_STARTED,
+                    toolCallId: unknownToolCallId
+                }
+            }));
+
+            const statusIcon = document.querySelector(`#tool-${existingToolCallId} .tool-call-status-icon`);
+            if (!(statusIcon instanceof HTMLElement)) {
+                throw new Error('Tool status icon not found');
+            }
+
+            expect(statusIcon.classList.contains('spinning')).toBe(false);
+            expect(document.getElementById(`tool-${unknownToolCallId}`)).toBeNull();
         });
 
         it('should render tool start and update on end', () => {
