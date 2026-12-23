@@ -234,6 +234,24 @@ describe('ChatManager Unit Tests', () => {
             expect(input.value).toBe('');
         });
 
+        // Hedge case: the template normally includes #emptyChatContent, but
+        // sending must still work if that optional placeholder is absent.
+        it('should send a message when emptyChatContent is missing', () => {
+            document.getElementById('emptyChatContent')?.remove();
+            const input = document.getElementById('messageInput');
+            if (!(input instanceof HTMLTextAreaElement)) {
+                throw new Error('Input not found');
+            }
+            input.value = 'message without empty chat content';
+            chatManager.sendMessage();
+
+            expect(mockVscode.messages).toContainEqual({
+                command: WEBVIEW_COMMANDS.SEND_MESSAGE,
+                text: 'message without empty chat content'
+            });
+            expect(input.value).toBe('');
+        });
+
         it('should clear stale error and halted states before sending', () => {
             const chat = document.getElementById('chat');
             if (!(chat instanceof HTMLElement)) {
@@ -307,6 +325,63 @@ describe('ChatManager Unit Tests', () => {
 
             // Should have disabled the input
             expect(input.disabled).toBe(true);
+        });
+
+        // Hedge case: continuing generation must still work when the optional
+        // #emptyChatContent placeholder is absent.
+        it('should continue generation when emptyChatContent is missing', () => {
+            const chat = document.getElementById('chat');
+            if (!(chat instanceof HTMLElement)) {
+                throw new Error('Chat not found');
+            }
+            const userMsg = document.createElement('div');
+            userMsg.className = 'message user';
+            userMsg.textContent = 'Previous message';
+            chat.appendChild(userMsg);
+            document.getElementById('emptyChatContent')?.remove();
+
+            const input = document.getElementById('messageInput');
+            if (!(input instanceof HTMLTextAreaElement)) {
+                throw new Error('Input not found');
+            }
+            input.value = '';
+            chatManager.sendMessage();
+
+            expect(mockVscode.messages).toContainEqual({
+                command: WEBVIEW_COMMANDS.CONTINUE_GENERATION
+            });
+            expect(input.disabled).toBe(true);
+        });
+
+        // Hedge case: input state should still toggle when optional input chrome
+        // (.input-wrapper, .send-icon, #inputLoadingIndicator) is missing.
+        it('should update input state when optional input controls are missing', () => {
+            const input = document.getElementById('messageInput');
+            if (!(input instanceof HTMLTextAreaElement)) {
+                throw new Error('Input not found');
+            }
+            document.querySelector('.send-icon')?.remove();
+            document.getElementById('inputLoadingIndicator')?.remove();
+            document.querySelector('.input-wrapper')?.remove();
+
+            input.value = 'message without optional controls';
+            chatManager.sendMessage();
+
+            expect(mockVscode.messages).toContainEqual({
+                command: WEBVIEW_COMMANDS.SEND_MESSAGE,
+                text: 'message without optional controls'
+            });
+            expect(input.disabled).toBe(true);
+
+            window.dispatchEvent(new MessageEvent('message', {
+                data: {
+                    sender: MESSAGE_SENDERS.ASSISTANT,
+                    type: EXTENSION_EVENTS.COMPLETION
+                }
+            }));
+
+            expect(input.disabled).toBe(false);
+            expect(input.placeholder).toBe('Type a request...');
         });
 
         it('should send cancelRequest when cancelRequest is called', () => {
@@ -861,6 +936,22 @@ describe('ChatManager Unit Tests', () => {
     });
 
     describe('Chat History & Loading', () => {
+        // Hedge case: loadHistory (including its newChat reset) must still work
+        // when the optional #emptyChatContent placeholder is absent.
+        it('should load history when emptyChatContent is missing', () => {
+            document.getElementById('emptyChatContent')?.remove();
+
+            chatManager.loadHistory([
+                { role: 'user', content: 'History without empty chat content' }
+            ]);
+
+            const userMsg = document.querySelector('#chat .message.user');
+            if (!(userMsg instanceof HTMLElement)) {
+                throw new Error('User message not found');
+            }
+            expect(userMsg.textContent).toBe('History without empty chat content');
+        });
+
         it('should handle loadHistory with tool calls and tool results', () => {
             const history = [
                 { role: 'user', content: 'First message' },
@@ -1642,6 +1733,18 @@ describe('ChatManager Unit Tests', () => {
             });
             // Should be removed from DOM
             expect(document.getElementById(`confirm-${toolCallId}`)).toBeNull();
+        });
+
+        // Hedge case: the confirmation element may already be gone, but the
+        // decision must still be posted instead of crashing on remove().
+        it('should post confirmation when the confirmation container is missing', () => {
+            chatManager.confirmTool('missing-confirmation', 'allow');
+
+            expect(mockVscode.messages).toContainEqual({
+                command: WEBVIEW_COMMANDS.CONFIRM_TOOL_CALL,
+                toolCallId: 'missing-confirmation',
+                decision: 'allow'
+            });
         });
 
         it('should allow a tool call when the allow button is clicked', () => {
