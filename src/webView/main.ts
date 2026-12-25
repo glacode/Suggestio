@@ -12,8 +12,7 @@ declare const window: Window & {
 const vscode = acquireVsCodeApi();
 const settingsOverlay = new SettingsOverlay();
 const historyOverlay = new HistoryOverlay();
-const chatManager = new ChatManager(vscode, window.initialState, settingsOverlay, historyOverlay);
 
 document.addEventListener('DOMContentLoaded', () => {
-    chatManager.init();
+    ChatManager.create(vscode, window.initialState, settingsOverlay, historyOverlay);
 });

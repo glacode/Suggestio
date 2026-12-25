@@ -49,6 +49,25 @@ export class ChatManager implements IChatManagerActions {
     }
 
     /**
+     * Creates and initializes a ChatManager instance.
+     */
+    static create(
+        vscode: IWebviewApi,
+        initialState: InitialState,
+        settingsOverlay: SettingsOverlay,
+        historyOverlay: HistoryOverlay
+    ): ChatManager {
+        const manager = new ChatManager(vscode, initialState, settingsOverlay, historyOverlay);
+        try {
+            manager.init();
+        } catch (error) {
+            manager.dispose();
+            throw error;
+        }
+        return manager;
+    }
+
+    /**
      * Initializes the UI components and event listeners.
      */
     init() {

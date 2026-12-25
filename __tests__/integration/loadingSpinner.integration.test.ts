@@ -10,7 +10,6 @@ import { EXTENSION_EVENTS, WEBVIEW_COMMANDS, MESSAGE_SENDERS } from '../../src/c
 import type { InitialState } from '../../src/types.js';
 
 describe('Loading Spinner Integration', () => {
-    let chatManager: ChatManager;
     let historyOverlay: HistoryOverlay;
     let mockWebviewApi: MockWebviewApi;
     let initialState: InitialState;
@@ -66,19 +65,18 @@ describe('Loading Spinner Integration', () => {
 
         const settingsOverlay = new SettingsOverlay();
         historyOverlay = new HistoryOverlay();
-        chatManager = new ChatManager(
-            mockWebviewApi,
-            initialState,
-            settingsOverlay,
-            historyOverlay
-        );
 
         // Initialize overlays
         const historyContainer = document.querySelector('.history-container');
         if (historyContainer instanceof HTMLElement) {
             historyOverlay.init(historyContainer);
         }
-        chatManager.init();
+        ChatManager.create(
+            mockWebviewApi,
+            initialState,
+            settingsOverlay,
+            historyOverlay
+        );
     });
 
     afterEach(() => {

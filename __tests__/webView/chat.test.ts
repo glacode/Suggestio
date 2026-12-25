@@ -44,9 +44,7 @@ describe('ChatManager Unit Tests', () => {
         mockVscode = new MockWebviewApi();
         const settingsOverlay = new SettingsOverlay();
         const historyOverlay = new HistoryOverlay();
-        chatManager = new ChatManager(mockVscode, initialState, settingsOverlay, historyOverlay);
-
-        chatManager.init();
+        chatManager = ChatManager.create(mockVscode, initialState, settingsOverlay, historyOverlay);
     });
 
     afterEach(() => {
@@ -56,6 +54,24 @@ describe('ChatManager Unit Tests', () => {
     });
 
     describe('ChatManager initialization', () => {
+        it('should return an initialized chat manager from create', () => {
+            const sendIcon = document.querySelector('.send-icon');
+            if (!(sendIcon instanceof HTMLElement)) {
+                throw new Error('Send button not found');
+            }
+            sendIcon.innerHTML = '';
+
+            const freshManager = ChatManager.create(
+                new MockWebviewApi(),
+                { chatProfileIds: [], activeChatProfileId: '' },
+                new SettingsOverlay(),
+                new HistoryOverlay()
+            );
+
+            expect(sendIcon.querySelector('svg')).not.toBeNull();
+            freshManager.dispose();
+        });
+
         it('should throw when the chat container is missing', () => {
             const chat = document.getElementById('chat');
             if (!(chat instanceof HTMLElement)) {
@@ -63,14 +79,12 @@ describe('ChatManager Unit Tests', () => {
             }
             chat.remove();
 
-            const freshManager = new ChatManager(
+            expect(() => ChatManager.create(
                 new MockWebviewApi(),
                 { chatProfileIds: [], activeChatProfileId: '' },
                 new SettingsOverlay(),
                 new HistoryOverlay()
-            );
-
-            expect(() => freshManager.init()).toThrow('Chat container not found');
+            )).toThrow('Chat container not found');
         });
 
         it('should throw when the message input is missing', () => {
@@ -80,14 +94,12 @@ describe('ChatManager Unit Tests', () => {
             }
             messageInput.remove();
 
-            const freshManager = new ChatManager(
+            expect(() => ChatManager.create(
                 new MockWebviewApi(),
                 { chatProfileIds: [], activeChatProfileId: '' },
                 new SettingsOverlay(),
                 new HistoryOverlay()
-            );
-
-            expect(() => freshManager.init()).toThrow('Message input not found');
+            )).toThrow('Message input not found');
         });
 
         it('should warn and continue when an overlay fails to initialize', () => {
@@ -97,13 +109,12 @@ describe('ChatManager Unit Tests', () => {
                 throw new Error('overlay boom');
             });
 
-            const freshManager = new ChatManager(
+            const freshManager = ChatManager.create(
                 new MockWebviewApi(),
                 { chatProfileIds: [], activeChatProfileId: '' },
                 failingOverlay,
                 new HistoryOverlay()
             );
-            freshManager.init();
 
             expect(warnSpy).toHaveBeenCalledWith('Failed to init overlays', expect.any(Error));
             freshManager.dispose();
@@ -116,15 +127,12 @@ describe('ChatManager Unit Tests', () => {
             }
             modelSelector.remove();
 
-            const freshManager = new ChatManager(
+            expect(() => ChatManager.create(
                 new MockWebviewApi(),
                 { chatProfileIds: [], activeChatProfileId: '' },
                 new SettingsOverlay(),
                 new HistoryOverlay()
-            );
-
-            expect(() => freshManager.init()).toThrow('Model selector not found');
-            freshManager.dispose();
+            )).toThrow('Model selector not found');
         });
 
         it('should throw when the dropdown label is missing during init', () => {
@@ -134,15 +142,12 @@ describe('ChatManager Unit Tests', () => {
             }
             dropdownLabel.remove();
 
-            const freshManager = new ChatManager(
+            expect(() => ChatManager.create(
                 new MockWebviewApi(),
                 { chatProfileIds: [], activeChatProfileId: '' },
                 new SettingsOverlay(),
                 new HistoryOverlay()
-            );
-
-            expect(() => freshManager.init()).toThrow('Dropdown elements not found');
-            freshManager.dispose();
+            )).toThrow('Dropdown elements not found');
         });
 
         it('should throw when the send button is missing during init', () => {
@@ -152,15 +157,39 @@ describe('ChatManager Unit Tests', () => {
             }
             sendIcon.remove();
 
-            const freshManager = new ChatManager(
+            expect(() => ChatManager.create(
                 new MockWebviewApi(),
                 { chatProfileIds: [], activeChatProfileId: '' },
                 new SettingsOverlay(),
                 new HistoryOverlay()
-            );
+            )).toThrow('Send button not found');
+        });
 
-            expect(() => freshManager.init()).toThrow('Send button not found');
-            freshManager.dispose();
+        it('should clean up partial initialization when create fails', () => {
+            chatManager.dispose();
+
+            const sendIcon = document.querySelector('.send-icon');
+            if (!(sendIcon instanceof HTMLElement)) {
+                throw new Error('Send button not found');
+            }
+            sendIcon.remove();
+
+            const dropdownContent = document.querySelector('.dropdown-content');
+            if (!(dropdownContent instanceof HTMLElement)) {
+                throw new Error('Dropdown content not found');
+            }
+            dropdownContent.classList.add('show');
+
+            expect(() => ChatManager.create(
+                new MockWebviewApi(),
+                { chatProfileIds: [], activeChatProfileId: '' },
+                new SettingsOverlay(),
+                new HistoryOverlay()
+            )).toThrow('Send button not found');
+
+            document.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+
+            expect(dropdownContent.classList.contains('show')).toBe(true);
         });
 
         it('should no-op profile rendering when the dropdown content is missing', () => {
@@ -174,7 +203,7 @@ describe('ChatManager Unit Tests', () => {
             }
             dropdownContent.remove();
 
-            const freshManager = new ChatManager(
+            const freshManager = ChatManager.create(
                 new MockWebviewApi(),
                 { chatProfileIds: [], activeChatProfileId: '' },
                 new SettingsOverlay(),
@@ -182,7 +211,7 @@ describe('ChatManager Unit Tests', () => {
             );
 
             // renderProfileSelector early-returns instead of rendering the list
-            expect(() => freshManager.init()).not.toThrow();
+            expect(document.querySelector('.dropdown-content')).toBeNull();
             freshManager.dispose();
         });
 
@@ -204,14 +233,13 @@ describe('ChatManager Unit Tests', () => {
             wrapper.remove();
             expect(document.querySelector('.chat-container')).toBeNull();
 
-            const freshManager = new ChatManager(
+            const freshManager = ChatManager.create(
                 new MockWebviewApi(),
                 { chatProfileIds: [], activeChatProfileId: '' },
                 new SettingsOverlay(),
                 new HistoryOverlay()
             );
 
-            expect(() => freshManager.init()).not.toThrow();
             expect(document.getElementById('settingsOverlay')?.parentElement).toBe(document.body);
             expect(document.getElementById('historyOverlay')?.parentElement).toBe(document.body);
             freshManager.dispose();
