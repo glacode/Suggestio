@@ -17,8 +17,6 @@ const STOP_ICON_HTML = '<svg width="18" height="18" viewBox="0 0 24 24" fill="cu
  * Main manager for the Chat Webview UI.
  */
 export class ChatManager implements IChatManagerActions {
-    private chatContainer!: HTMLElement;
-    private messageInput!: HTMLTextAreaElement;
     public currentAssistantMessage: AssistantMessage | null = null;
     private currentNotification: HTMLElement | null = null;
     // init() registers three listeners on the shared global event targets
@@ -38,12 +36,16 @@ export class ChatManager implements IChatManagerActions {
      * @param initialState The initial configuration data passed from the extension.
      * @param settingsOverlay The settings overlay manager.
      * @param historyOverlay The history overlay manager.
+     * @param chatContainer The chat messages container element.
+     * @param messageInput The chat message textarea element.
      */
-    constructor(
+    private constructor(
         private vscode: IWebviewApi,
         private initialState: InitialState,
         private settingsOverlay: SettingsOverlay,
-        private historyOverlay: HistoryOverlay
+        private historyOverlay: HistoryOverlay,
+        private chatContainer: HTMLElement,
+        private messageInput: HTMLTextAreaElement
     ) {
         this.profileSelector = new ProfileSelector(vscode, () => this.openSettings());
     }
@@ -57,7 +59,24 @@ export class ChatManager implements IChatManagerActions {
         settingsOverlay: SettingsOverlay,
         historyOverlay: HistoryOverlay
     ): ChatManager {
-        const manager = new ChatManager(vscode, initialState, settingsOverlay, historyOverlay);
+        const chatContainer = document.getElementById('chat');
+        if (!(chatContainer instanceof HTMLElement)) {
+            throw new Error('Chat container not found');
+        }
+
+        const messageInput = document.getElementById('messageInput');
+        if (!(messageInput instanceof HTMLTextAreaElement)) {
+            throw new Error('Message input not found');
+        }
+
+        const manager = new ChatManager(
+            vscode,
+            initialState,
+            settingsOverlay,
+            historyOverlay,
+            chatContainer,
+            messageInput
+        );
         try {
             manager.init();
         } catch (error) {
@@ -70,21 +89,7 @@ export class ChatManager implements IChatManagerActions {
     /**
      * Initializes the UI components and event listeners.
      */
-    init() {
-        const chat = document.getElementById('chat');
-        if (chat) {
-            this.chatContainer = chat;
-        } else {
-            throw new Error('Chat container not found');
-        }
-
-        const input = document.getElementById('messageInput');
-        if (input instanceof HTMLTextAreaElement) {
-            this.messageInput = input;
-        } else {
-            throw new Error('Message input not found');
-        }
-        
+    private init() {
         this.messageInput.addEventListener('keydown', (e) => {
             if (e.key === 'Enter' && !e.shiftKey) {
                 e.preventDefault();
