@@ -331,8 +331,6 @@ export class ChatManager implements IChatManagerActions {
      * @param force Whether to scroll to the bottom regardless of current scroll position.
      */
     public scrollToBottom(force = false) {
-        if (!this.chatContainer) { return; }
-
         // The distance (in pixels) from the bottom of the container.
         // If the user is within this threshold, we assume they want to follow the stream.
         // We use a threshold of 250 to account for tool output expansions (180px).
