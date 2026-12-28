@@ -1,9 +1,10 @@
-import { WEBVIEW_COMMANDS, EXTENSION_EVENTS, EXTENSION_COMMANDS, MESSAGE_SENDERS } from '../constants/protocol.js';
+import { WEBVIEW_COMMANDS, EXTENSION_EVENTS, MESSAGE_SENDERS } from '../constants/protocol.js';
 import { SettingsOverlay } from './settingsOverlay.js';
 import { HistoryOverlay } from './historyOverlay.js';
 import type { IWebviewApi, InitialState, ToolCallDecision, IChatManagerActions } from '../types.js';
 import { AssistantMessage } from './assistantMessage.js';
 import { ProfileSelector } from './profileSelector.js';
+import { ExtensionCommandHandler } from './extensionCommandHandler.js';
 
 // These are provided by the environment (main.ts)
 declare const window: Window & { 
@@ -26,6 +27,7 @@ export class ChatManager implements IChatManagerActions {
     // dispose() can detach exactly what init() attached. This is
     // behavior-neutral.
     private handleMessage: ((event: MessageEvent) => void) | null = null;
+    private readonly extensionCommandHandler: ExtensionCommandHandler;
     private readonly profileSelector: ProfileSelector;
     private readonly handleWindowFocus = () => {
         setTimeout(() => { this.messageInput.focus(); }, 50);
@@ -47,7 +49,14 @@ export class ChatManager implements IChatManagerActions {
         private chatContainer: HTMLElement,
         private messageInput: HTMLTextAreaElement
     ) {
-        this.profileSelector = new ProfileSelector(vscode, () => this.openSettings());
+        this.extensionCommandHandler = new ExtensionCommandHandler(
+            vscode,
+            initialState,
+            settingsOverlay,
+            historyOverlay,
+            () => this.newChat()
+        );
+        this.profileSelector = new ProfileSelector(vscode, () => this.extensionCommandHandler.openSettings());
     }
 
     /**
@@ -155,19 +164,6 @@ export class ChatManager implements IChatManagerActions {
         });
     }
 
-    private openSettings() {
-        if (this.settingsOverlay.isVisible()) {
-            this.settingsOverlay.hide();
-        } else {
-            // Populate overlay with profile settings then show it
-            try {
-                this.settingsOverlay.render(this.vscode, this.initialState);
-            } catch (e) { }
-            this.settingsOverlay.show();
-            this.historyOverlay.hide();
-        }
-    }
-
     private setupMessageListener() {
         // Same handler body as before; it is assigned to a field so dispose()
         // can reference the exact function when unregistering it.
@@ -175,22 +171,7 @@ export class ChatManager implements IChatManagerActions {
             const { sender, type, text, tokenType, command } = event.data;
 
             // Handle extension-initiated commands
-            if (command === EXTENSION_COMMANDS.NEW_CHAT) {
-                this.newChat();
-                return;
-            }
-            if (command === EXTENSION_COMMANDS.OPEN_SETTINGS) {
-                this.openSettings();
-                return;
-            }
-            if (command === EXTENSION_COMMANDS.OPEN_HISTORY) {
-                if (this.historyOverlay.isVisible()) {
-                    this.historyOverlay.hide();
-                } else {
-                    this.vscode.postMessage({ command: WEBVIEW_COMMANDS.GET_SESSIONS });
-                    this.historyOverlay.show();
-                    this.settingsOverlay.hide();
-                }
+            if (this.extensionCommandHandler.handleCommand(command)) {
                 return;
             }
 
