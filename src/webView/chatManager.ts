@@ -5,6 +5,7 @@ import type { IWebviewApi, InitialState, ToolCallDecision, IChatManagerActions }
 import { AssistantMessage } from './assistantMessage.js';
 import { ProfileSelector } from './profileSelector.js';
 import { ExtensionCommandHandler } from './extensionCommandHandler.js';
+import { ExtensionEventHandler } from './extensionEventHandler.js';
 
 // These are provided by the environment (main.ts)
 declare const window: Window & { 
@@ -28,6 +29,7 @@ export class ChatManager implements IChatManagerActions {
     // behavior-neutral.
     private handleMessage: ((event: MessageEvent) => void) | null = null;
     private readonly extensionCommandHandler: ExtensionCommandHandler;
+    private readonly extensionEventHandler: ExtensionEventHandler;
     private readonly profileSelector: ProfileSelector;
     private readonly handleWindowFocus = () => {
         setTimeout(() => { this.messageInput.focus(); }, 50);
@@ -57,6 +59,14 @@ export class ChatManager implements IChatManagerActions {
             () => this.newChat()
         );
         this.profileSelector = new ProfileSelector(vscode, () => this.extensionCommandHandler.openSettings());
+        this.extensionEventHandler = new ExtensionEventHandler(
+            vscode,
+            initialState,
+            settingsOverlay,
+            historyOverlay,
+            this.profileSelector,
+            history => this.loadHistory(history)
+        );
     }
 
     /**
@@ -175,42 +185,8 @@ export class ChatManager implements IChatManagerActions {
                 return;
             }
 
-            if (type === EXTENSION_EVENTS.SESSIONS_LIST) {
-                this.historyOverlay.render(this.vscode, event.data.sessions);
-                return;
-            }
-
-            if (type === EXTENSION_EVENTS.CHAT_HISTORY_LOADED) {
-                // Yield control to the browser to allow it to paint the visible loading overlay.
-                // Since loadHistory blocks the main thread during rendering, yielding ensures
-                // the user sees the spinner while rendering is in progress.
-                setTimeout(() => {
-                    this.loadHistory(event.data.history);
-                    // Hide loading spinner
-                    const loadingOverlay = document.getElementById('loadingOverlay');
-                    if (loadingOverlay) {
-                        loadingOverlay.classList.remove('visible');
-                    }
-                }, 50);
-                return;
-            }
-
-            if (type === EXTENSION_EVENTS.UPDATE_PROFILE_METADATA) {
-                this.initialState.profileMetadata = event.data.metadata;
-                if (event.data.profiles) {
-                    this.initialState.chatProfileIds = event.data.profiles;
-                }
-                if (event.data.activeProfile) {
-                    this.initialState.activeChatProfileId = event.data.activeProfile;
-                }
-
-                try {
-                    this.settingsOverlay.render(this.vscode, this.initialState);
-                    // Update dropdown if full profile list is provided
-                    if (event.data.profiles && event.data.activeProfile) {
-                        this.profileSelector.render(event.data.profiles, event.data.activeProfile, event.data.metadata);
-                    }
-                } catch (e) { }
+            // Handle extension events
+            if (this.extensionEventHandler.handleEvent(event.data)) {
                 return;
             }
 
