@@ -6,6 +6,7 @@ import { AssistantMessage } from './assistantMessage.js';
 import { ProfileSelector } from './profileSelector.js';
 import { ExtensionCommandHandler } from './extensionCommandHandler.js';
 import { ExtensionEventHandler } from './extensionEventHandler.js';
+import { AssistantStreamingHandler } from './assistantStreamingHandler.js';
 
 // These are provided by the environment (main.ts)
 declare const window: Window & { 
@@ -20,7 +21,6 @@ const STOP_ICON_HTML = '<svg width="18" height="18" viewBox="0 0 24 24" fill="cu
  */
 export class ChatManager implements IChatManagerActions {
     public currentAssistantMessage: AssistantMessage | null = null;
-    private currentNotification: HTMLElement | null = null;
     // init() registers three listeners on the shared global event targets
     // (window 'message'/'focus', document 'click'). They were previously
     // anonymous arrow functions that could never be unregistered. They are
@@ -30,6 +30,7 @@ export class ChatManager implements IChatManagerActions {
     private handleMessage: ((event: MessageEvent) => void) | null = null;
     private readonly extensionCommandHandler: ExtensionCommandHandler;
     private readonly extensionEventHandler: ExtensionEventHandler;
+    private readonly assistantStreamingHandler: AssistantStreamingHandler;
     private readonly profileSelector: ProfileSelector;
     private readonly handleWindowFocus = () => {
         setTimeout(() => { this.messageInput.focus(); }, 50);
@@ -66,6 +67,12 @@ export class ChatManager implements IChatManagerActions {
             historyOverlay,
             this.profileSelector,
             history => this.loadHistory(history)
+        );
+        this.assistantStreamingHandler = new AssistantStreamingHandler(
+            chatContainer,
+            this,
+            () => this.currentAssistantMessage,
+            message => { this.currentAssistantMessage = message; }
         );
     }
 
@@ -178,7 +185,7 @@ export class ChatManager implements IChatManagerActions {
         // Same handler body as before; it is assigned to a field so dispose()
         // can reference the exact function when unregistering it.
         this.handleMessage = event => {
-            const { sender, type, text, tokenType, command } = event.data;
+            const { sender, type, text, command } = event.data;
 
             // Handle extension-initiated commands
             if (this.extensionCommandHandler.handleCommand(command)) {
@@ -191,23 +198,10 @@ export class ChatManager implements IChatManagerActions {
             }
 
             if (sender === MESSAGE_SENDERS.ASSISTANT) {
-                if (type === EXTENSION_EVENTS.NOTIFICATION) {
-                    // text === null means hide notification
-                    if (text === null) {
-                        this.removeNotification();
-                    } else {
-                        this.showNotification(text);
-                    }
+                if (this.assistantStreamingHandler.handleEvent(event.data)) {
                     return;
-                } else if (type === EXTENSION_EVENTS.TOKENS) {
-                    if (!this.currentAssistantMessage || !this.currentAssistantMessage.isStreaming) {
-                        this.currentAssistantMessage = new AssistantMessage(this, this.chatContainer);
-                    }
-                    this.currentAssistantMessage.appendToken(text, tokenType);
-                    
-                    // Auto-scroll to bottom to keep the streaming token in view.
-                    this.scrollToBottom();
-                } else if (type === EXTENSION_EVENTS.TOOL_START) {
+                }
+                if (type === EXTENSION_EVENTS.TOOL_START) {
                     if (!this.currentAssistantMessage || !this.currentAssistantMessage.isStreaming) {
                         this.currentAssistantMessage = new AssistantMessage(this, this.chatContainer);
                     }
@@ -238,7 +232,7 @@ export class ChatManager implements IChatManagerActions {
                     this.currentAssistantMessage.addConfirmation(event.data);
                     this.scrollToBottom();
                 } else if (type === EXTENSION_EVENTS.COMPLETION) {
-                    this.removeNotification();
+                    this.assistantStreamingHandler.removeNotification();
                     if (this.currentAssistantMessage) {
                         this.currentAssistantMessage.finish();
                     }
@@ -249,7 +243,7 @@ export class ChatManager implements IChatManagerActions {
                     if (loadingOverlay) {
                         loadingOverlay.classList.remove('visible');
                     }
-                    this.removeNotification();
+                    this.assistantStreamingHandler.removeNotification();
                     this.enableInput();
                     if (this.currentAssistantMessage) {
                         this.currentAssistantMessage.showError(text);
@@ -258,7 +252,7 @@ export class ChatManager implements IChatManagerActions {
                     }
                     this.scrollToBottom(true);
                 } else if (type === EXTENSION_EVENTS.HALTED) {
-                    this.removeNotification();
+                    this.assistantStreamingHandler.removeNotification();
                     this.enableInput();
                     if (this.currentAssistantMessage) {
                         this.currentAssistantMessage.showHalted(text);
@@ -267,7 +261,7 @@ export class ChatManager implements IChatManagerActions {
                     }
                     this.scrollToBottom(true);
                 } else {
-                    this.removeNotification();
+                    this.assistantStreamingHandler.removeNotification();
                     this.enableInput();
                     if (this.currentAssistantMessage) {
                         this.currentAssistantMessage.finish();
@@ -436,7 +430,7 @@ export class ChatManager implements IChatManagerActions {
             emptyChatContent.classList.remove('hidden');
             emptyChatContent.classList.add('show-flex');
         }
-        this.removeNotification();
+        this.assistantStreamingHandler.removeNotification();
         this.currentAssistantMessage = null;
     }
 
@@ -496,26 +490,6 @@ export class ChatManager implements IChatManagerActions {
         if (this.currentAssistantMessage) {
             this.currentAssistantMessage.finish();
             this.currentAssistantMessage = null;
-        }
-    }
-
-    private showNotification(text: string) {
-        this.removeNotification(); // Remove any existing notification
-        const notification = document.createElement('div');
-        notification.className = 'message notification';
-        const content = document.createElement('div');
-        content.className = 'message-content';
-        content.innerHTML = window.renderMarkdown(text);
-        notification.appendChild(content);
-        this.chatContainer.appendChild(notification);
-        notification.scrollIntoView();
-        this.currentNotification = notification;
-    }
-
-    private removeNotification() {
-        if (this.currentNotification) {
-            this.currentNotification.remove();
-            this.currentNotification = null;
         }
     }
 
