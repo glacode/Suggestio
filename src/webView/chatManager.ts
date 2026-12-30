@@ -7,6 +7,7 @@ import { ProfileSelector } from './profileSelector.js';
 import { ExtensionCommandHandler } from './extensionCommandHandler.js';
 import { ExtensionEventHandler } from './extensionEventHandler.js';
 import { AssistantStreamingHandler } from './assistantStreamingHandler.js';
+import { ToolProgressHandler } from './toolProgressHandler.js';
 
 // These are provided by the environment (main.ts)
 declare const window: Window & { 
@@ -31,6 +32,7 @@ export class ChatManager implements IChatManagerActions {
     private readonly extensionCommandHandler: ExtensionCommandHandler;
     private readonly extensionEventHandler: ExtensionEventHandler;
     private readonly assistantStreamingHandler: AssistantStreamingHandler;
+    private readonly toolProgressHandler: ToolProgressHandler;
     private readonly profileSelector: ProfileSelector;
     private readonly handleWindowFocus = () => {
         setTimeout(() => { this.messageInput.focus(); }, 50);
@@ -69,6 +71,12 @@ export class ChatManager implements IChatManagerActions {
             history => this.loadHistory(history)
         );
         this.assistantStreamingHandler = new AssistantStreamingHandler(
+            chatContainer,
+            this,
+            () => this.currentAssistantMessage,
+            message => { this.currentAssistantMessage = message; }
+        );
+        this.toolProgressHandler = new ToolProgressHandler(
             chatContainer,
             this,
             () => this.currentAssistantMessage,
@@ -201,37 +209,10 @@ export class ChatManager implements IChatManagerActions {
                 if (this.assistantStreamingHandler.handleEvent(event.data)) {
                     return;
                 }
-                if (type === EXTENSION_EVENTS.TOOL_START) {
-                    if (!this.currentAssistantMessage || !this.currentAssistantMessage.isStreaming) {
-                        this.currentAssistantMessage = new AssistantMessage(this, this.chatContainer);
-                    }
-                    this.currentAssistantMessage.addToolCall(event.data);
-                    this.scrollToBottom();
-                } else if (type === EXTENSION_EVENTS.TOOL_STARTED) {
-                    // Trigger the spinner when the backend confirms the tool has officially started executing.
-                    if (this.currentAssistantMessage) {
-                        const toolSegment = this.currentAssistantMessage.getToolCall(event.data.toolCallId);
-                        if (toolSegment) {
-                            toolSegment.startSpinner();
-                        }
-                    }
-                } else if (type === EXTENSION_EVENTS.TOOL_OUTPUT) {
-                    if (this.currentAssistantMessage) {
-                        this.currentAssistantMessage.appendToolOutput(event.data);
-                        this.scrollToBottom();
-                    }
-                } else if (type === EXTENSION_EVENTS.TOOL_END) {
-                    if (this.currentAssistantMessage) {
-                        this.currentAssistantMessage.updateToolCall(event.data);
-                        this.scrollToBottom();
-                    }
-                } else if (type === EXTENSION_EVENTS.REQUEST_CONFIRMATION) {
-                    if (!this.currentAssistantMessage || !this.currentAssistantMessage.isStreaming) {
-                        this.currentAssistantMessage = new AssistantMessage(this, this.chatContainer);
-                    }
-                    this.currentAssistantMessage.addConfirmation(event.data);
-                    this.scrollToBottom();
-                } else if (type === EXTENSION_EVENTS.COMPLETION) {
+                if (this.toolProgressHandler.handleEvent(event.data)) {
+                    return;
+                }
+                if (type === EXTENSION_EVENTS.COMPLETION) {
                     this.assistantStreamingHandler.removeNotification();
                     if (this.currentAssistantMessage) {
                         this.currentAssistantMessage.finish();
