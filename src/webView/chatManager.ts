@@ -8,6 +8,7 @@ import { ExtensionCommandHandler } from './extensionCommandHandler.js';
 import { ExtensionEventHandler } from './extensionEventHandler.js';
 import { AssistantStreamingHandler } from './assistantStreamingHandler.js';
 import { ToolProgressHandler } from './toolProgressHandler.js';
+import { TerminalEventHandler } from './terminalEventHandler.js';
 
 // These are provided by the environment (main.ts)
 declare const window: Window & { 
@@ -33,6 +34,7 @@ export class ChatManager implements IChatManagerActions {
     private readonly extensionEventHandler: ExtensionEventHandler;
     private readonly assistantStreamingHandler: AssistantStreamingHandler;
     private readonly toolProgressHandler: ToolProgressHandler;
+    private readonly terminalEventHandler: TerminalEventHandler;
     private readonly profileSelector: ProfileSelector;
     private readonly handleWindowFocus = () => {
         setTimeout(() => { this.messageInput.focus(); }, 50);
@@ -81,6 +83,11 @@ export class ChatManager implements IChatManagerActions {
             this,
             () => this.currentAssistantMessage,
             message => { this.currentAssistantMessage = message; }
+        );
+        this.terminalEventHandler = new TerminalEventHandler(
+            () => this.assistantStreamingHandler.removeNotification(),
+            () => this.currentAssistantMessage,
+            () => this.enableInput()
         );
     }
 
@@ -212,13 +219,10 @@ export class ChatManager implements IChatManagerActions {
                 if (this.toolProgressHandler.handleEvent(event.data)) {
                     return;
                 }
-                if (type === EXTENSION_EVENTS.COMPLETION) {
-                    this.assistantStreamingHandler.removeNotification();
-                    if (this.currentAssistantMessage) {
-                        this.currentAssistantMessage.finish();
-                    }
-                    this.enableInput();
-                } else if (type === EXTENSION_EVENTS.ERROR) {
+                if (this.terminalEventHandler.handleEvent(event.data)) {
+                    return;
+                }
+                if (type === EXTENSION_EVENTS.ERROR) {
                     // Hide loading spinner on error
                     const loadingOverlay = document.getElementById('loadingOverlay');
                     if (loadingOverlay) {
