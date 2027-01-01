@@ -87,7 +87,9 @@ export class ChatManager implements IChatManagerActions {
         this.terminalEventHandler = new TerminalEventHandler(
             () => this.assistantStreamingHandler.removeNotification(),
             () => this.currentAssistantMessage,
-            () => this.enableInput()
+            () => this.enableInput(),
+            text => this.appendStaticAssistantMessage(text),
+            force => this.scrollToBottom(force)
         );
     }
 
@@ -222,21 +224,7 @@ export class ChatManager implements IChatManagerActions {
                 if (this.terminalEventHandler.handleEvent(event.data)) {
                     return;
                 }
-                if (type === EXTENSION_EVENTS.ERROR) {
-                    // Hide loading spinner on error
-                    const loadingOverlay = document.getElementById('loadingOverlay');
-                    if (loadingOverlay) {
-                        loadingOverlay.classList.remove('visible');
-                    }
-                    this.assistantStreamingHandler.removeNotification();
-                    this.enableInput();
-                    if (this.currentAssistantMessage) {
-                        this.currentAssistantMessage.showError(text);
-                    } else {
-                        this.appendStaticAssistantMessage(text);
-                    }
-                    this.scrollToBottom(true);
-                } else if (type === EXTENSION_EVENTS.HALTED) {
+                if (type === EXTENSION_EVENTS.HALTED) {
                     this.assistantStreamingHandler.removeNotification();
                     this.enableInput();
                     if (this.currentAssistantMessage) {
