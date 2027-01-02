@@ -48,6 +48,9 @@ export class Agent implements IChatAgent {
         let currentPrompt = prompt;
         let iterations = 0;
         const maxIterations = this.configContainer.config.maxAgentIterations;
+        // The loop can finish normally on the last allowed iteration; only
+        // report max iterations when it genuinely runs out while still looping.
+        let reachedMaxIterations = true;
 
         while (iterations < maxIterations) {
             if (signal?.aborted) {
@@ -60,6 +63,7 @@ export class Agent implements IChatAgent {
 
             if (responses.length === 0) {
                 this.logger.warn(AGENT_LOGS.NO_RESPONSE_RECEIVED);
+                reachedMaxIterations = false;
                 break;
             }
 
@@ -86,10 +90,11 @@ export class Agent implements IChatAgent {
             const totalContentLength = responses.reduce((acc, r) => acc + (r.content?.length || 0), 0);
             this.logger.debug(AGENT_LOGS.TEXT_RESPONSE_RECEIVED(totalContentLength));
             // No tool calls, we are done.
+            reachedMaxIterations = false;
             break;
         }
 
-        if (iterations >= maxIterations) {
+        if (reachedMaxIterations) {
             this.eventBus?.emit(APP_EVENTS.AGENT_MAX_ITERATIONS_REACHED, { maxIterations });
         }
         this.logger.info(AGENT_LOGS.AGENT_FINISHED);
