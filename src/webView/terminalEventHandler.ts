@@ -31,6 +31,10 @@ export class TerminalEventHandler {
             this.handleError(eventData.text);
             return true;
         }
+        if (eventData.type === EXTENSION_EVENTS.HALTED) {
+            this.handleHalted(eventData.text);
+            return true;
+        }
         return false;
     }
 
@@ -54,6 +58,18 @@ export class TerminalEventHandler {
         const message = this.getCurrentAssistantMessage();
         if (message) {
             message.showError(text);
+        } else {
+            this.appendStaticAssistantMessage(text);
+        }
+        this.scrollToBottom(true);
+    }
+
+    private handleHalted(text: string) {
+        this.removeNotification();
+        this.enableInput();
+        const message = this.getCurrentAssistantMessage();
+        if (message) {
+            message.showHalted(text);
         } else {
             this.appendStaticAssistantMessage(text);
         }

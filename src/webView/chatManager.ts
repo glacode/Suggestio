@@ -1,4 +1,4 @@
-import { WEBVIEW_COMMANDS, EXTENSION_EVENTS, MESSAGE_SENDERS } from '../constants/protocol.js';
+import { WEBVIEW_COMMANDS, MESSAGE_SENDERS } from '../constants/protocol.js';
 import { SettingsOverlay } from './settingsOverlay.js';
 import { HistoryOverlay } from './historyOverlay.js';
 import type { IWebviewApi, InitialState, ToolCallDecision, IChatManagerActions } from '../types.js';
@@ -202,7 +202,7 @@ export class ChatManager implements IChatManagerActions {
         // Same handler body as before; it is assigned to a field so dispose()
         // can reference the exact function when unregistering it.
         this.handleMessage = event => {
-            const { sender, type, text, command } = event.data;
+            const { sender, text, command } = event.data;
 
             // Handle extension-initiated commands
             if (this.extensionCommandHandler.handleCommand(command)) {
@@ -224,23 +224,12 @@ export class ChatManager implements IChatManagerActions {
                 if (this.terminalEventHandler.handleEvent(event.data)) {
                     return;
                 }
-                if (type === EXTENSION_EVENTS.HALTED) {
-                    this.assistantStreamingHandler.removeNotification();
-                    this.enableInput();
-                    if (this.currentAssistantMessage) {
-                        this.currentAssistantMessage.showHalted(text);
-                    } else {
-                        this.appendStaticAssistantMessage(text);
-                    }
-                    this.scrollToBottom(true);
-                } else {
-                    this.assistantStreamingHandler.removeNotification();
-                    this.enableInput();
-                    if (this.currentAssistantMessage) {
-                        this.currentAssistantMessage.finish();
-                    }
-                    this.appendStaticAssistantMessage(text);
+                this.assistantStreamingHandler.removeNotification();
+                this.enableInput();
+                if (this.currentAssistantMessage) {
+                    this.currentAssistantMessage.finish();
                 }
+                this.appendStaticAssistantMessage(text);
             } else if (sender === MESSAGE_SENDERS.USER) {
                 this.appendUserMessage(text);
             }
